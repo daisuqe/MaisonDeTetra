@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>TanbonoTa</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%; overflow: hidden;
+    background: #1d2430; color: #e8edf4;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #app {
+    height: 100%; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px;
+  }
+  header { display: flex; justify-content: space-between; align-items: flex-end; }
+  #score { font-size: 40px; font-weight: 700; line-height: 1; }
+  #best { font-size: 14px; opacity: .6; }
+  #board { position: relative; }
+  .cell, .fx { position: absolute; border-radius: 4px; }
+  .cell { background: #2b3444; }
+  .cell.alt { background: #323d50; }
+  #board { cursor: grab; }
+  .cell.moving { z-index: 2; box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+  .cell.snap { transition: transform .15s ease-out; }
+  .cell.ghost { opacity: .45; }
+  .cell.ghost.full { opacity: .8; }
+  .fx { animation: pop .35s ease-out forwards; pointer-events: none; }
+  @keyframes pop {
+    0% { transform: scale(1); opacity: 1; filter: brightness(1.8); }
+    100% { transform: scale(.2); opacity: 0; }
+  }
+  #tray { display: flex; }
+  .slot { position: relative; flex: 1; cursor: grab; }
+  .piece { position: absolute; }
+  .piece .b, #drag .b { position: absolute; border-radius: 3px; }
+  .slot.used .piece { visibility: hidden; }
+  .slot.dead .piece { opacity: .3; }
+  #drag { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 10; display: none; }
+  #drag .b { box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+  #over {
+    position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 16px;
+    background: rgba(15, 20, 28, .82);
+  }
+  #over[hidden] { display: none; }
+  #over .t { font-size: 22px; letter-spacing: .1em; opacity: .8; }
+  #over .n { font-size: 64px; font-weight: 700; }
+  #over button {
+    font: inherit; font-size: 18px; padding: 10px 32px; border: 0; border-radius: 8px;
+    background: #e8edf4; color: #1d2430; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="head"><div id="score">0</div><div id="best">BEST 0</div></header>
+  <div id="board"></div>
+  <div id="tray"></div>
+</div>
+<div id="drag"></div>
+<div id="over" hidden>
+  <div class="t">GAME OVER</div>
+  <div class="n" id="final">0</div>
+  <button id="retry">RETRY</button>
+</div>
+<script>
+'use strict';
+
+// ---- テトリミノ ----
+const SHAPES = {
+  I: [[0,0],[0,1],[0,2],[0,3]],
+  O: [[0,0],[0,1],[1,0],[1,1]],
+  T: [[0,0],[0,1],[0,2],[1,1]],
+  S: [[0,1],[0,2],[1,0],[1,1]],
+  Z: [[0,0],[0,1],[1,1],[1,2]],
+  J: [[0,0],[1,0],[1,1],[1,2]],
+  L: [[0,2],[1,0],[1,1],[1,2]],
+};
+const COLORS = { I:'#4dd0e1', O:'#ffd54f', T:'#ba68c8', S:'#81c784', Z:'#e57373', J:'#64b5f6', L:'#ffb74d' };
+const TYPES = Object.keys(SHAPES);
+
+function norm(cells) {
+  const mr = Math.min(...cells.map(p => p[0])), mc = Math.min(...cells.map(p => p[1]));
+  return cells.map(([r, c]) => [r - mr, c - mc]);
+}
+function rotate(cells) { return norm(cells.map(([r, c]) => [c, -r])); }
+function randPiece() {
+  const type = TYPES[Math.random() * TYPES.length | 0];
+  let cells = SHAPES[type];
+  for (let n = Math.random() * 4 | 0; n > 0; n--) cells = rotate(cells);
+  return makePiece(type, cells);
+}
+function makePiece(type, cells) {
+  const h = Math.max(...cells.map(p => p[0])) + 1, w = Math.max(...cells.map(p => p[1])) + 1;
+  return { type, cells, h, w };
+}
+// 右回り
+const rotated = p => makePiece(p.type, rotate(p.cells));
+
+// ---- 状態 ----
+const N = 8;
+let grid, pieces, score, best = +(localStorage.getItem('tanbonota.best') || 0);
+let cell = 40, gap = 8, tcell = 24;
+
+const $ = id => document.getElementById(id);
+const boardEl = $('board'), trayEl = $('tray'), dragEl = $('drag');
+const cellEls = [];
+for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+  const d = document.createElement('div');
+  d.className = 'cell';
+  boardEl.appendChild(d);
+  cellEls.push(d);
+}
+const slotEls = [];
+for (let i = 0; i < 3; i++) {
+  const s = document.createElement('div');
+  s.className = 'slot';
+  s.addEventListener('pointerdown', e => startDrag(e, i));
+  trayEl.appendChild(s);
+  slotEls.push(s);
+}
+
+const cx = c => c * cell + (c >= 4 ? gap : 0);
+const colAt = x => (x < 4 * cell + gap / 2 ? Math.floor(x / cell) : Math.floor((x - gap) / cell));
+const isAlt = (r, c) => ((r >> 2) + (c >> 2)) % 2 === 1;
+
+function layout() {
+  const vw = Math.min(window.innerWidth * 0.94, 520);
+  const vh = window.innerHeight;
+  // 縦の配分：ヘッダー 54 + 盤 + 余白 + トレイ（盤の 0.36 倍）
+  let bw = Math.min(vw, (vh - 54 - 40) / 1.38);
+  gap = Math.max(4, Math.round(bw * 0.025));
+  cell = Math.floor((bw - gap) / 8);
+  bw = cell * 8 + gap;
+  boardEl.style.width = boardEl.style.height = bw + 'px';
+  $('head').style.width = bw + 'px';
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const s = cellEls[r * N + c].style;
+    s.left = cx(c) + 2 + 'px'; s.top = cx(r) + 2 + 'px';
+    s.width = s.height = cell - 4 + 'px';
+  }
+  tcell = Math.floor(Math.min(bw / 3 / 4.6, cell * 0.62));
+  trayEl.style.width = bw + 'px';
+  trayEl.style.height = tcell * 4.6 + 'px';
+  renderTray();
+}
+
+// ---- 描画 ----
+function render(ghost) {
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const el = cellEls[r * N + c], t = grid[r][c];
+    el.className = 'cell' + (isAlt(r, c) ? ' alt' : '');
+    el.style.background = t ? COLORS[t] : '';
+  }
+  if (ghost) {
+    for (const [r, c] of ghost.cells) {
+      const el = cellEls[r * N + c];
+      el.classList.add('ghost');
+      if (ghost.full) el.classList.add('full');
+      el.style.background = COLORS[ghost.type];
+    }
+  }
+  $('score').textContent = score;
+  $('best').textContent = 'BEST ' + best;
+}
+
+function pieceBlocks(p, size, inset) {
+  const frag = document.createDocumentFragment();
+  for (const [r, c] of p.cells) {
+    const b = document.createElement('div');
+    b.className = 'b';
+    b.style.left = c * size + inset + 'px'; b.style.top = r * size + inset + 'px';
+    b.style.width = b.style.height = size - inset * 2 + 'px';
+    b.style.background = COLORS[p.type];
+    frag.appendChild(b);
+  }
+  return frag;
+}
+
+function renderTray() {
+  if (!pieces) return;
+  const sw = trayEl.clientWidth / 3, sh = tcell * 4.6;
+  pieces.forEach((p, i) => {
+    const s = slotEls[i];
+    s.innerHTML = '';
+    s.classList.toggle('used', !p);
+    s.classList.toggle('dead', !!p && !canPlaceAnywhere(p));
+    if (!p) return;
+    const el = document.createElement('div');
+    el.className = 'piece';
+    el.style.left = (sw - p.w * tcell) / 2 + 'px';
+    el.style.top = (sh - p.h * tcell) / 2 + 'px';
+    el.appendChild(pieceBlocks(p, tcell, 1));
+    s.appendChild(el);
+  });
+}
+
+// ---- ルール ----
+function fits(p, r0, c0, g = grid) {
+  for (const [r, c] of p.cells) {
+    const rr = r0 + r, cc = c0 + c;
+    if (rr < 0 || cc < 0 || rr >= N || cc >= N || g[rr][cc]) return false;
+  }
+  return true;
+}
+function canPlaceAnywhere(p, g = grid) {
+  for (let r = 0; r <= N - p.h; r++) for (let c = 0; c <= N - p.w; c++) if (fits(p, r, c, g)) return true;
+  return false;
+}
+function fullAreas(g) {
+  const res = [];
+  for (let a = 0; a < 4; a++) {
+    const r0 = (a >> 1) * 4, c0 = (a & 1) * 4;
+    let full = true;
+    for (let r = r0; r < r0 + 4 && full; r++) for (let c = c0; c < c0 + 4; c++) if (!g[r][c]) { full = false; break; }
+    if (full) res.push([r0, c0]);
+  }
+  return res;
+}
+
+function place(i, r0, c0) {
+  const p = pieces[i];
+  for (const [r, c] of p.cells) grid[r0 + r][c0 + c] = p.type;
+  pieces[i] = randPiece();
+  const areas = fullAreas(grid);
+  for (const [ar, ac] of areas) {
+    for (let r = ar; r < ar + 4; r++) for (let c = ac; c < ac + 4; c++) {
+      spawnFx(r, c, grid[r][c]);
+      grid[r][c] = null;
+    }
+  }
+  score += areas.length;
+  if (score > best) { best = score; localStorage.setItem('tanbonota.best', best); }
+  afterChange();
+}
+
+function afterChange() {
+  render();
+  renderTray();
+  if (!anyMoveLeft()) setTimeout(gameOver, 500);
+}
+
+// エリアの並びを入れ替えれば置ける場合も「まだ置ける」とみなす
+const PERMS = (function perms(a) {
+  if (a.length <= 1) return [a];
+  return a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p]));
+})([0, 1, 2, 3]);
+function arranged(perm) {
+  const g = Array.from({ length: N }, () => Array(N).fill(null));
+  for (let a = 0; a < 4; a++) {
+    const s = perm[a];
+    const tr = (a >> 1) * 4, tc = (a & 1) * 4, sr = (s >> 1) * 4, sc = (s & 1) * 4;
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) g[tr + r][tc + c] = grid[sr + r][sc + c];
+  }
+  return g;
+}
+function anyMoveLeft() {
+  return PERMS.some(perm => {
+    const g = arranged(perm);
+    return pieces.some(p => {
+      for (let k = 0; k < 4; k++, p = rotated(p)) if (canPlaceAnywhere(p, g)) return true;
+      return false;
+    });
+  });
+}
+
+function spawnFx(r, c, type) {
+  const d = document.createElement('div');
+  d.className = 'fx';
+  d.style.left = cx(c) + 2 + 'px'; d.style.top = cx(r) + 2 + 'px';
+  d.style.width = d.style.height = cell - 4 + 'px';
+  d.style.background = COLORS[type];
+  d.style.animationDelay = ((r % 4) + (c % 4)) * 0.025 + 's';
+  d.addEventListener('animationend', () => d.remove());
+  boardEl.appendChild(d);
+}
+
+function gameOver() {
+  $('final').textContent = score;
+  $('over').hidden = false;
+  $('retry').focus();
+}
+
+function newGame() {
+  grid = Array.from({ length: N }, () => Array(N).fill(null));
+  pieces = [randPiece(), randPiece(), randPiece()];
+  score = 0;
+  $('over').hidden = true;
+  render();
+  renderTray();
+}
+
+// ---- ドラッグ ----
+let drag = null;
+
+function startDrag(e, i) {
+  const p = pieces[i];
+  if (!p || drag || adrag) return;
+  e.preventDefault();
+  // 動かすまではタップ扱い（離せば回転）
+  drag = { i, p, id: e.pointerId, lift: e.pointerType === 'mouse' ? 0 : cell * 1.2, snap: null,
+           x0: e.clientX, y0: e.clientY, live: false };
+}
+
+function goLive() {
+  drag.live = true;
+  dragEl.innerHTML = '';
+  dragEl.appendChild(pieceBlocks(drag.p, cell, 2));
+  dragEl.style.display = 'block';
+  slotEls[drag.i].classList.add('used');
+}
+
+function moveDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (!drag.live) {
+    if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 10) return;
+    goLive();
+  }
+  const p = drag.p;
+  const left = e.clientX - p.w * cell / 2;
+  const top = drag.lift ? e.clientY - p.h * cell - drag.lift : e.clientY - p.h * cell / 2;
+  dragEl.style.transform = `translate(${left}px, ${top}px)`;
+  const rect = boardEl.getBoundingClientRect();
+  const c0 = colAt(left - rect.left + cell / 2), r0 = colAt(top - rect.top + cell / 2);
+  if (fits(p, r0, c0)) {
+    const g = grid.map(row => row.slice());
+    for (const [r, c] of p.cells) g[r0 + r][c0 + c] = p.type;
+    const full = fullAreas(g).length > 0;
+    drag.snap = [r0, c0];
+    render({ type: p.type, cells: p.cells.map(([r, c]) => [r0 + r, c0 + c]), full });
+  } else {
+    drag.snap = null;
+    render();
+  }
+}
+
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { i, snap, live } = drag;
+  drag = null;
+  if (!live) {
+    if (e.type === 'pointerup') { pieces[i] = rotated(pieces[i]); renderTray(); }
+    return;
+  }
+  dragEl.style.display = 'none';
+  if (snap) place(i, snap[0], snap[1]);
+  else { render(); renderTray(); }
+}
+
+// ---- エリアの入れ替え（ドラッグで上下左右） ----
+let adrag = null;
+const areaOf = (r, c) => (r >> 2) * 2 + (c >> 2);
+const areaEls = a => cellEls.filter((_, k) => areaOf(k / N | 0, k % N) === a);
+const STEP = () => 4 * cell + gap;
+
+function setAreaOffset(d, axis, cls) {
+  for (const el of cellEls) { el.style.transform = ''; el.classList.remove('moving', 'snap'); }
+  if (!adrag || adrag.target < 0) return;
+  const t = v => axis === 'x' ? `translate(${v}px,0)` : `translate(0,${v}px)`;
+  for (const el of areaEls(adrag.a)) { el.style.transform = t(d); el.classList.add('moving'); if (cls) el.classList.add(cls); }
+  for (const el of areaEls(adrag.target)) { el.style.transform = t(-d); if (cls) el.classList.add(cls); }
+}
+
+boardEl.addEventListener('pointerdown', e => {
+  if (drag || adrag) return;
+  const rect = boardEl.getBoundingClientRect();
+  const r = colAt(e.clientY - rect.top), c = colAt(e.clientX - rect.left);
+  if (r < 0 || c < 0 || r >= N || c >= N) return;
+  e.preventDefault();
+  adrag = { a: areaOf(r, c), id: e.pointerId, x0: e.clientX, y0: e.clientY, target: -1, d: 0, axis: 'x', busy: false };
+});
+
+function moveArea(e) {
+  if (!adrag || adrag.busy || e.pointerId !== adrag.id) return;
+  const dx = e.clientX - adrag.x0, dy = e.clientY - adrag.y0, S = STEP();
+  const ar = adrag.a >> 1, ac = adrag.a & 1;
+  const axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+  let d = axis === 'x' ? dx : dy, target = -1;
+  if (axis === 'x') { const nc = ac + Math.sign(d); if (d && nc >= 0 && nc <= 1) target = ar * 2 + nc; }
+  else { const nr = ar + Math.sign(d); if (d && nr >= 0 && nr <= 1) target = nr * 2 + ac; }
+  if (target < 0) d = 0;
+  adrag.axis = axis; adrag.target = target; adrag.d = Math.max(-S, Math.min(S, d));
+  setAreaOffset(adrag.d, axis);
+}
+
+function endArea(e) {
+  if (!adrag || adrag.busy || e.pointerId !== adrag.id) return;
+  const S = STEP(), { a, target, d, axis } = adrag;
+  adrag.busy = true;
+  const swap = target >= 0 && Math.abs(d) > S * 0.3;
+  requestAnimationFrame(() => setAreaOffset(swap ? Math.sign(d) * S : 0, axis, 'snap'));
+  setTimeout(() => {
+    adrag = null;
+    setAreaOffset(0);
+    if (swap) { swapAreas(a, target); afterChange(); }
+  }, 170);
+}
+
+function swapAreas(a, b) {
+  const ar = (a >> 1) * 4, ac = (a & 1) * 4, br = (b >> 1) * 4, bc = (b & 1) * 4;
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+    const t = grid[ar + r][ac + c];
+    grid[ar + r][ac + c] = grid[br + r][bc + c];
+    grid[br + r][bc + c] = t;
+  }
+}
+
+window.addEventListener('pointermove', e => { moveDrag(e); moveArea(e); });
+window.addEventListener('pointerup', e => { endDrag(e); endArea(e); });
+window.addEventListener('pointercancel', e => { endDrag(e); endArea(e); });
+window.addEventListener('resize', layout);
+$('retry').addEventListener('click', newGame);
+
+newGame();
+layout();
+</script>
+</body>
+</html>
