@@ -81,7 +81,7 @@ const SHAPES = {
   J: [[0,0],[1,0],[1,1],[1,2]],
   L: [[0,2],[1,0],[1,1],[1,2]],
 };
-const COLORS = { I:'#4dd0e1', O:'#ffd54f', T:'#ba68c8', S:'#81c784', Z:'#e57373', J:'#64b5f6', L:'#ffb74d' };
+const COLORS = { I:'#4dd0e1', O:'#ffd54f', T:'#ba68c8', S:'#81c784', Z:'#e57373', J:'#64b5f6', L:'#ffb74d', W:'#f4f6fa' };
 const TYPES = Object.keys(SHAPES);
 
 function norm(cells) {
@@ -235,6 +235,9 @@ function place(i, r0, c0) {
     }
   }
   score += areas.length;
+  // 10点ごとに、消えたエリアへ白ブロックを1個ずつ増やす（最大6個）
+  const whites = Math.min(6, Math.floor(score / 10));
+  if (whites) for (const [ar, ac] of areas) addWhites(ar, ac, whites);
   if (score > best) { best = score; localStorage.setItem('tanbonota.best', best); }
   afterChange();
 }
@@ -267,6 +270,59 @@ function anyMoveLeft() {
       return false;
     });
   });
+}
+
+// ---- 白ブロック ----
+// 全テトリミノの全向き
+const ALL_SHAPES = TYPES.flatMap(t => {
+  const out = [];
+  let c = SHAPES[t];
+  for (let k = 0; k < 4; k++, c = rotate(c)) out.push(makePiece(t, c));
+  return out;
+});
+// エリアの空きマスが、どれもエリア内に収まるミノで覆えるか（囲まれた穴がないか）
+// エリア内に置けるミノの位置（同じマスの組は1つに）
+const AREA_PLACEMENTS = (() => {
+  const seen = new Map();
+  for (const s of ALL_SHAPES) for (let r0 = 0; r0 <= 4 - s.h; r0++) for (let c0 = 0; c0 <= 4 - s.w; c0++) {
+    const idx = s.cells.map(([r, c]) => (r0 + r) * 4 + c0 + c).sort((a, b) => a - b);
+    seen.set(idx.join(), idx);
+  }
+  return [...seen.values()];
+})();
+// 穴があれば -1。なければ難しさ（覆えるミノの置き方が少ないマスほど大きく効く）
+function whitesHardness(w) {
+  const cnt = Array(16).fill(0);
+  for (const idx of AREA_PLACEMENTS) if (idx.every(i => !w.has(i))) idx.forEach(i => cnt[i]++);
+  let h = 0;
+  for (let i = 0; i < 16; i++) if (!w.has(i)) { if (!cnt[i]) return -1; h += 1 / cnt[i]; }
+  return h;
+}
+const whitesOk = w => whitesHardness(w) >= 0;
+
+// 70点で20%、10点ごとに+5%、最大80%
+const HARD_FROM = 70, HARD_START = 0.20, HARD_STEP = 0.05, HARD_MAX = 0.80;
+const hardRate = s => s < HARD_FROM ? 0 : Math.min(HARD_MAX, HARD_START + Math.floor((s - HARD_FROM) / 10) * HARD_STEP);
+// 空きは最低4マス残す。その数で穴のない配置が見つからなければ1個減らして探し直す
+// 70点からは hardRate の確率で、穴のない配置の中から難しいものを選ぶ
+function addWhites(ar, ac, want) {
+  const hard = Math.random() < hardRate(score);
+  for (let k = Math.min(want, 12); k > 0; k--) if (tryWhites(ar, ac, k, hard)) return;
+}
+function tryWhites(ar, ac, k, hard) {
+  let bestW = null, bestH = -1, found = 0;
+  for (let tries = 0; tries < 2000 && found < (hard ? 300 : 1); tries++) {
+    const pool = [...Array(16).keys()];
+    for (let i = 15; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    const w = new Set(pool.slice(0, k));
+    const h = whitesHardness(w);
+    if (h < 0) continue;
+    found++;
+    if (h > bestH) { bestH = h; bestW = w; }
+  }
+  if (!bestW) return false;
+  for (const i of bestW) grid[ar + (i >> 2)][ac + (i & 3)] = 'W';
+  return true;
 }
 
 function spawnFx(r, c, type) {
