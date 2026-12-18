@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>TanbonoTa</title>
 <style>
+  @font-face { font-family: Yodaka; src: url(yodaka.woff?v=3) format("woff"); font-display: swap; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     height: 100%; overflow: hidden;
@@ -15,25 +16,52 @@
   }
   #app {
     height: 100%; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 14px;
+    align-items: center; justify-content: center; gap: 12px;
   }
-  header { display: flex; justify-content: space-between; align-items: flex-end; }
-  #score { font-size: 40px; font-weight: 700; line-height: 1; }
+  header { display: flex; flex-direction: column; gap: 8px; }
+  .row1 { display: flex; align-items: flex-end; gap: 12px; }
+  #score { font-size: 36px; font-weight: 700; line-height: 1; flex: 1; }
   #best { font-size: 14px; opacity: .6; }
-  #board { position: relative; }
+  .hb {
+    font: inherit; font-size: 12px; padding: 3px 8px; border-radius: 6px; cursor: pointer;
+    background: transparent; color: #e8edf4; border: 1px solid rgba(232,237,244,.35); opacity: .75;
+  }
+  .row2 { display: flex; align-items: center; gap: 14px; font-weight: 700; font-size: 32px; }
+  .hpbar { position: relative; flex: 1; height: 40px; border-radius: 8px; background: #2b3444; overflow: hidden; }
+  .hpbar i { position: absolute; left: 0; top: 0; bottom: 0; background: #4fb85a; transition: width .25s, background .25s; }
+  .hpbar span { position: relative; display: block; text-align: center; line-height: 40px; font-size: 26px; text-shadow: 0 1px 3px #000; }
+  .stat { white-space: nowrap; line-height: 1; }
+  .stat small { font-size: 22px; opacity: .75; margin-right: 4px; }
+  #atk { color: #ffb35c; }
+  #def { color: #6fa8ff; }
+  .bump { animation: bump .4s ease-out; }
+  @keyframes bump { 0% { transform: scale(1.45); filter: brightness(1.8); } 100% { transform: scale(1); } }
+  .hurt { animation: hurt .35s ease-out; }
+  @keyframes hurt { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+
+  #board { position: relative; cursor: grab; }
   .cell, .fx { position: absolute; border-radius: 4px; }
   .cell { background: #2b3444; }
   .cell.alt { background: #323d50; }
-  #board { cursor: grab; }
-  .cell.moving { z-index: 2; box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+  .cell.moving { z-index: 4; box-shadow: 0 4px 10px rgba(0,0,0,.35); }
   .cell.snap { transition: transform .15s ease-out; }
   .cell.ghost { opacity: .45; }
   .cell.ghost.full { opacity: .8; }
+  .cell.mon { background: #2e2236; z-index: 3; }
+  .cell.mon.moving { z-index: 5; }
+  .cell.mon.hit { outline: 3px solid #ff6b6b; outline-offset: -3px; }
+  .cell canvas { position: absolute; pointer-events: none; }
+  .cell.atk canvas { animation: matk .4s ease-out; }
+  @keyframes matk { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.28) translateY(6%); } }
+  .cell.appear canvas { animation: appear .45s cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes appear { 0% { transform: scale(0); } 100% { transform: scale(1); } }
   .fx { animation: pop .35s ease-out forwards; pointer-events: none; }
   @keyframes pop {
     0% { transform: scale(1); opacity: 1; filter: brightness(1.8); }
     100% { transform: scale(.2); opacity: 0; }
   }
+  #fxc { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 8; }
+
   #tray { display: flex; }
   .slot { position: relative; flex: 1; cursor: grab; }
   .piece { position: absolute; }
@@ -54,24 +82,164 @@
     font: inherit; font-size: 18px; padding: 10px 32px; border: 0; border-radius: 8px;
     background: #e8edf4; color: #1d2430; cursor: pointer;
   }
+  #over button.sub { background: transparent; color: #e8edf4; border: 1px solid rgba(232,237,244,.4); font-size: 15px; padding: 7px 24px; }
+  #title {
+    position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 28px; background: #1d2430;
+  }
+  #title[hidden] { display: none; }
+  #title h1 { font-family: Yodaka, system-ui, sans-serif; font-size: 48px; letter-spacing: .04em; }
+  #modes { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
+  .mode {
+    font: inherit; color: #e8edf4; background: #2b3444; border: 2px solid transparent; border-radius: 12px;
+    padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; cursor: pointer; width: 160px;
+  }
+  .mode.sel { border-color: rgba(232,237,244,.5); }
+  .mode .pic { display: grid; gap: 4px; width: 120px; height: 120px; }
+  .mode .ar { display: grid; gap: 2px; }
+  .mode .ar i { background: #3d4a60; border-radius: 2px; }
+  .mode .ar.alt i { background: #4a5873; }
+  .mode .lb { font-size: 22px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .mode .lb small { font-size: 12px; font-weight: 400; opacity: .6; }
 </style>
 </head>
 <body>
 <div id="app">
-  <header id="head"><div id="score">0</div><div id="best">BEST 0</div></header>
+  <header id="head">
+    <div class="row1"><div id="score">0</div><div id="best">BEST 0</div><button id="se" class="hb">SE ON</button><button id="menu" class="hb">MENU</button></div>
+    <div class="row2">
+      <div class="hpbar" id="hpbar"><i id="hpfill"></i><span id="hptext">20/20</span></div>
+      <div class="stat" id="atk"><small>ATK</small><b id="atkv">1</b></div>
+      <div class="stat" id="def"><small>DEF</small><b id="defv">0</b></div>
+    </div>
+  </header>
   <div id="board"></div>
   <div id="tray"></div>
 </div>
 <div id="drag"></div>
+<canvas id="fxc"></canvas>
 <div id="over" hidden>
   <div class="t">GAME OVER</div>
   <div class="n" id="final">0</div>
   <button id="retry">RETRY</button>
+  <button id="menu2" class="sub">MENU</button>
+</div>
+<div id="title" hidden>
+  <h1>TanbonoTa</h1>
+  <div id="modes"></div>
 </div>
 <script>
 'use strict';
 
-// ---- テトリミノ ----
+// ======================================================================
+// 音（DIGRI と同じ仕組み・同じ音。Web Audio の矩形波）
+// ======================================================================
+const MUTE = 'tanbonota_mute_v1';
+let MASTER = null, lastCT = -1, lastWall = 0, audioStale = false, AC = null, muted = localStorage.getItem(MUTE) === '1';
+function ac() {
+  if (!AC) {
+    // iPhone：消音スイッチが入っていても鳴るようにする
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+    MASTER = AC.createGain(); MASTER.gain.value = .8;
+    const comp = AC.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 6; comp.attack.value = .003; comp.release.value = .15;
+    MASTER.connect(comp); comp.connect(AC.destination);
+    lastCT = -1; lastWall = 0; audioStale = false;
+  }
+  if (AC.state !== 'running') { try { const r = AC.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+  return AC;
+}
+let unlocked = false;
+function audioUnlock() {
+  if (muted && unlocked) return;
+  const a = ac(); if (!a || unlocked) return;
+  try { const b = a.createBuffer(1, 1, 22050), src = a.createBufferSource(); src.buffer = b; src.connect(a.destination); src.start(0); unlocked = true; } catch (e) {}
+}
+// iPhone の消音スイッチ対策：聞こえない音を <audio> でずっと流す
+let keepEl = null;
+function silentWavURL() {
+  const sr = 8000, n = sr, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+  const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, (i & 1) ? 1 : -1, true);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+function keepAlive() {
+  if (muted || document.hidden) return;
+  if (!keepEl) {
+    keepEl = document.createElement('audio'); keepEl.src = silentWavURL(); keepEl.loop = true; keepEl.preload = 'auto';
+    keepEl.setAttribute('playsinline', ''); keepEl.setAttribute('x-webkit-airplay', 'deny');
+  }
+  if (keepEl.paused) { const r = keepEl.play(); if (r && r.catch) r.catch(() => {}); }
+}
+function keepStop() { if (keepEl && !keepEl.paused) keepEl.pause(); }
+function audioReset() {
+  try { if (AC) AC.close(); } catch (e) {}
+  AC = null; MASTER = null; unlocked = false;
+  if (keepEl) { try { keepEl.pause(); } catch (e) {} keepEl = null; }
+  audioUnlock(); keepAlive();
+}
+for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'])
+  window.addEventListener(ev, () => { if (AC && (AC.state !== 'running' || audioStale)) audioReset(); else { audioUnlock(); keepAlive(); } }, { passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) keepStop(); else if (AC) ac(); });
+
+function tone(f, dur, type = 'square', vol = .12, when = 0, to = 0) {
+  if (muted) return; const a = ac(); if (!a || a.state !== 'running' || audioStale) return; const t = a.currentTime + when;
+  const o = a.createOscillator(), g = a.createGain(); o.type = 'square'; o.frequency.setValueAtTime(f, t);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(vol * .7, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g); g.connect(MASTER); o.start(t); o.stop(t + dur + .03);
+}
+// 声：一瞬上がって「ギャ」、少し下がりながら伸びて「ー」、最後に落ちる（DIGRI の断末魔）
+function voice(f, dur, when, vol) {
+  if (muted) return; const a = ac(); if (!a || a.state !== 'running' || audioStale) return; const t = a.currentTime + when;
+  const o = a.createOscillator(), g = a.createGain(), lfo = a.createOscillator(), lg = a.createGain(); o.type = 'square';
+  o.frequency.setValueAtTime(f * .85, t); o.frequency.exponentialRampToValueAtTime(f * 1.3, t + .05);
+  o.frequency.exponentialRampToValueAtTime(f * 1.12, t + dur * .7); o.frequency.exponentialRampToValueAtTime(f * .55, t + dur);
+  lfo.frequency.value = 13 + Math.random() * 5; lg.gain.value = f * .07; lfo.connect(lg); lg.connect(o.frequency);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol * .7, t + .015);
+  g.gain.setValueAtTime(vol * .7, t + dur * .75); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g); g.connect(MASTER); o.start(t); lfo.start(t); o.stop(t + dur + .03); lfo.stop(t + dur + .03);
+}
+const SE = {
+  // ここから DIGRI と同じ音
+  cancel() { tone(220, .12, 'triangle', .12, 0, 110); },
+  hit() { tone(1700, .05, 'square', .06, 0, 500); tone(300, .08, 'square', .06, .02, 120); },
+  cry() { const f = 850 * (.8 + Math.random() * .45), w = Math.random() * .15, L = .18 * (.85 + Math.random() * .3);
+    const V = .18; voice(f, L, w, .086 * V); voice(f * 2.01, L, w, .033 * V); },
+  zip(d) { tone(500, Math.max(.08, d), 'square', .05, 0, 2400); },
+  touch(i) { tone(988 * Math.pow(2, Math.min(i, 12) / 12), .045, 'square', .04); },
+  charge() { tone(180, .5, 'square', .06, 0, 1400); tone(360, .5, 'square', .03, 0, 2800); },
+  explode() { tone(160, .45, 'square', .195, 0, 40); tone(90, .5, 'square', .143, .02, 30); tone(1200, .12, 'square', .087, 0, 300); tone(800, .2, 'square', .073, .05, 150); },
+  warn() { tone(880, .1, 'square', .06); tone(660, .14, 'square', .06, .14); },
+  absorb() { const t = performance.now(); if (t - (SE._ab || 0) < 45) return; SE._ab = t; tone(1200, .05, 'square', .035, 0, 1800); },
+  sword(n) { tone(1400, .08, 'square', .07, 0, 350); tone(220, .12, 'square', .08, 0, 70); if (n >= 6) tone(1600, .08, 'square', .06, .08, 400); },
+  shield() { tone(880, .18, 'square', .1); tone(1320, .22, 'square', .06, .04); },
+  potion() { for (let i = 0; i < 5; i++) tone(420 + i * 110, .07, 'sine', .14, i * .05, 600 + i * 110); },
+  hurt() { tone(140, .25, 'square', .16, 0, 45); },
+  block() { tone(700, .1, 'square', .07, 0, 420); tone(1100, .06, 'square', .05); },
+  smith() { [0, .22].forEach(w => { tone(1250, .35, 'square', .09, w); tone(1870, .3, 'square', .05, w); }); },
+  enemyAtk() { tone(330, .12, 'square', .08, 0, 660); },
+  shuffle() { tone(300, .25, 'square', .07, 0, 1200); tone(1200, .25, 'square', .05, .12, 300); },
+  gameover() { [392, 330, 262, 196].forEach((f, i) => tone(f, .32, 'triangle', .16, i * .24)); tone(98, .9, 'sawtooth', .08, .96, 60); },
+  click() { tone(900, .035, 'square', .05); },
+  start() { [392, 523, 659, 784].forEach((f, i) => tone(f, .12, 'square', .08, i * .07)); },
+  // ここから TanbonoTa で足した音（同じ矩形波）
+  place() { tone(330, .05, 'square', .06); tone(660, .04, 'square', .03, .02); },
+  rise() { tone(523, .25, 'square', .05, 0, 1046); tone(784, .25, 'square', .03, .05, 1568); },   // エリアから光が立ちのぼる
+  spawn() { tone(150, .22, 'square', .08, 0, 420); tone(110, .18, 'square', .05, .1, 60); },      // モンスターが出た
+};
+function setMute(m) {
+  muted = m; if (m) keepStop();
+  localStorage.setItem(MUTE, m ? '1' : '0');
+  document.getElementById('se').textContent = m ? 'SE OFF' : 'SE ON';
+}
+
+// ======================================================================
+// テトリミノ
+// ======================================================================
 const SHAPES = {
   I: [[0,0],[0,1],[0,2],[0,3]],
   O: [[0,0],[0,1],[1,0],[1,1]],
@@ -81,7 +249,7 @@ const SHAPES = {
   J: [[0,0],[1,0],[1,1],[1,2]],
   L: [[0,2],[1,0],[1,1],[1,2]],
 };
-const COLORS = { I:'#4dd0e1', O:'#ffd54f', T:'#ba68c8', S:'#81c784', Z:'#e57373', J:'#64b5f6', L:'#ffb74d', W:'#f4f6fa' };
+const COLORS = { I:'#4dd0e1', O:'#ffd54f', T:'#ba68c8', S:'#81c784', Z:'#e57373', J:'#64b5f6', L:'#ffb74d' };
 const TYPES = Object.keys(SHAPES);
 
 function norm(cells) {
@@ -89,32 +257,67 @@ function norm(cells) {
   return cells.map(([r, c]) => [r - mr, c - mc]);
 }
 function rotate(cells) { return norm(cells.map(([r, c]) => [c, -r])); }
+function makePiece(type, cells) {
+  const h = Math.max(...cells.map(p => p[0])) + 1, w = Math.max(...cells.map(p => p[1])) + 1;
+  return { type, cells, h, w };
+}
 function randPiece() {
   const type = TYPES[Math.random() * TYPES.length | 0];
   let cells = SHAPES[type];
   for (let n = Math.random() * 4 | 0; n > 0; n--) cells = rotate(cells);
   return makePiece(type, cells);
 }
-function makePiece(type, cells) {
-  const h = Math.max(...cells.map(p => p[0])) + 1, w = Math.max(...cells.map(p => p[1])) + 1;
-  return { type, cells, h, w };
-}
 // 右回り
 const rotated = p => makePiece(p.type, rotate(p.cells));
 
-// ---- 状態 ----
-const N = 8;
-let grid, pieces, score, best = +(localStorage.getItem('tanbonota.best') || 0);
+// ======================================================================
+// 数字（調整用）
+// ======================================================================
+const PLAYER_START = { hp: 20, atk: 1, def: 0 };
+// 自分の ATK・DEF はだいたい得点の半分ずつ伸びるので、モンスターもそれに合わせて伸ばす
+const monsterHp  = s => 2 + Math.floor(s * 0.6) + rnd(2);
+const monsterAtk = s => 1 + Math.floor(s / 3) + (s >= 10 && Math.random() < 0.3 ? 1 : 0);
+const monsterLvl = s => 1 + Math.floor(s / 10);                    // 色が変わる（DIGRI と同じ色の回り方）
+const monsterCap = s => Math.min(6, 1 + Math.floor(s / 8));        // 同時に盤に居られる数
+const spawnRate  = s => Math.min(0.6, 0.2 + s * 0.01);             // 1手ごとに1体出る確率
+// 70点で20%、10点ごとに+5%、最大80%：出る位置を「埋めにくい所」から選ぶ確率
+const HARD_FROM = 70, HARD_START = 0.20, HARD_STEP = 0.05, HARD_MAX = 0.80;
+const hardRate = s => s < HARD_FROM ? 0 : Math.min(HARD_MAX, HARD_START + Math.floor((s - HARD_FROM) / 10) * HARD_STEP);
+const rnd = n => Math.random() * n | 0;
+const MON_SCALE = 1.4;   // モンスターの体の大きさ（DIGRI の絵の何倍か）
+// 演出の速さ
+const SEG = .04;          // 剣の閃光が1マス進む時間
+const CHARGE = .5;        // 閃光が最後まで届いてから爆発するまでの「ため」（DIGRI と同じ）
+
+// ======================================================================
+// 状態
+// ======================================================================
+// 盤の形：AS = エリア1辺のマス数、AN = エリアが1辺に何個並ぶか、N = 盤1辺のマス数
+const MODES = {
+  4: { AS: 4, AN: 2, bestKey: 'tanbonota.best2' },     // 4×4 のエリアが 2×2 個（8×8）
+  3: { AS: 3, AN: 3, bestKey: 'tanbonota.best3' },     // 3×3 のエリアが 3×3 個（9×9、数独の形）
+};
+let mode = +(localStorage.getItem('tanbonota.mode') || 4);
+if (!MODES[mode]) mode = 4;
+let AS = 4, AN = 2, N = 8, NA = 4;
+let grid, pieces, score, player, gameEnded = true, busy = false, best = 0;
 let cell = 40, gap = 8, tcell = 24;
+const isMon = t => t && typeof t === 'object';
+// 消えるまで見せておくブロックの色（演出が通り過ぎたら消す）
+const vis = new Map();
 
 const $ = id => document.getElementById(id);
 const boardEl = $('board'), trayEl = $('tray'), dragEl = $('drag');
-const cellEls = [];
-for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-  const d = document.createElement('div');
-  d.className = 'cell';
-  boardEl.appendChild(d);
-  cellEls.push(d);
+let cellEls = [];
+function buildBoard() {
+  boardEl.innerHTML = '';
+  cellEls = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const d = document.createElement('div');
+    d.className = 'cell';
+    boardEl.appendChild(d);
+    cellEls.push(d);
+  }
 }
 const slotEls = [];
 for (let i = 0; i < 3; i++) {
@@ -125,37 +328,107 @@ for (let i = 0; i < 3; i++) {
   slotEls.push(s);
 }
 
-const cx = c => c * cell + (c >= 4 ? gap : 0);
-const colAt = x => (x < 4 * cell + gap / 2 ? Math.floor(x / cell) : Math.floor((x - gap) / cell));
-const isAlt = (r, c) => ((r >> 2) + (c >> 2)) % 2 === 1;
+// マスの左上の位置（エリアの境目ごとに gap を空ける）と、その逆
+const cx = c => c * cell + Math.floor(c / AS) * gap;
+function colAt(x) {
+  const B = AS * cell + gap, b = Math.floor(x / B), w = x - b * B;
+  return b * AS + Math.min(AS - 1, Math.floor(w / cell));
+}
+const isAlt = (r, c) => (Math.floor(r / AS) + Math.floor(c / AS)) % 2 === 1;
+const areaOf = (r, c) => Math.floor(r / AS) * AN + Math.floor(c / AS);
+const areaR0 = a => Math.floor(a / AN) * AS, areaC0 = a => (a % AN) * AS;
 
 function layout() {
   const vw = Math.min(window.innerWidth * 0.94, 520);
   const vh = window.innerHeight;
-  // 縦の配分：ヘッダー 54 + 盤 + 余白 + トレイ（盤の 0.36 倍）
-  let bw = Math.min(vw, (vh - 54 - 40) / 1.38);
+  // 縦の配分：ヘッダー 100 + 盤 + 余白 + トレイ（盤の 0.36 倍）
+  let bw = Math.min(vw, (vh - 100 - 40) / 1.38);
   gap = Math.max(4, Math.round(bw * 0.025));
-  cell = Math.floor((bw - gap) / 8);
-  bw = cell * 8 + gap;
+  cell = Math.floor((bw - gap * (AN - 1)) / N);
+  bw = cell * N + gap * (AN - 1);
   boardEl.style.width = boardEl.style.height = bw + 'px';
   $('head').style.width = bw + 'px';
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-    const s = cellEls[r * N + c].style;
+    const el = cellEls[r * N + c], s = el.style;
     s.left = cx(c) + 2 + 'px'; s.top = cx(r) + 2 + 'px';
     s.width = s.height = cell - 4 + 'px';
+    el.dataset.key = '';
   }
   tcell = Math.floor(Math.min(bw / 3 / 4.6, cell * 0.62));
   trayEl.style.width = bw + 'px';
   trayEl.style.height = tcell * 4.6 + 'px';
+  fxResize();
+  if (grid) render();
   renderTray();
 }
 
-// ---- 描画 ----
+// ======================================================================
+// モンスターの絵（DIGRI の drawEnemy と同じ形・同じ色）
+// ======================================================================
+function drawEnemy(g, t, cxp, cyp, s, doomed, noNum) {
+  const B = s * MON_SCALE;
+  g.save(); g.translate(cxp, cyp - B * .04);
+  const hue = (280 + t.lvl * 37) % 360, body = `hsl(${hue},48%,50%)`;
+  g.fillStyle = '#d8cfb8';
+  g.beginPath(); g.moveTo(-B*.2, -B*.18); g.lineTo(-B*.3, -B*.38); g.lineTo(-B*.08, -B*.24); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(B*.2, -B*.18); g.lineTo(B*.3, -B*.38); g.lineTo(B*.08, -B*.24); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(-B*.3, B*.2); g.quadraticCurveTo(-B*.34, -B*.28, 0, -B*.28); g.quadraticCurveTo(B*.34, -B*.28, B*.3, B*.2);
+  for (let i = 0; i < 4; i++) { const x0 = B*.3 - i*B*.15; g.quadraticCurveTo(x0 - B*.075, B*.32, x0 - B*.15, B*.2); }
+  g.closePath(); g.fillStyle = body; g.fill();
+  g.beginPath(); g.ellipse(0, -B*.06, B*.12, B*.1, 0, 0, 7); g.fillStyle = '#f4ecd2'; g.fill();
+  if (t.dead) {
+    g.strokeStyle = '#222'; g.lineWidth = B*.035; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-B*.06, -B*.11); g.lineTo(B*.06, B*.01); g.moveTo(B*.06, -B*.11); g.lineTo(-B*.06, B*.01); g.stroke();
+  } else { g.beginPath(); g.arc(0, -B*.05, B*.05, 0, 7); g.fillStyle = '#222'; g.fill(); }
+  g.strokeStyle = '#1a1020'; g.lineWidth = B*.03; g.beginPath();
+  g.moveTo(-B*.12, B*.1); g.lineTo(-B*.06, B*.14); g.lineTo(0, B*.1); g.lineTo(B*.06, B*.14); g.lineTo(B*.12, B*.1); g.stroke();
+  g.restore();
+  if (noNum) return;
+  // 数字：左下に攻撃力（橙）、右下に体力（緑）
+  const num = (v, x, align, col) => {
+    const txt = String(v), maxW = s * .42; let fs = s * .39;
+    g.font = `bold ${fs}px Yodaka,system-ui,sans-serif`; const w = g.measureText(txt).width;
+    if (w > maxW) { fs *= maxW / w; g.font = `bold ${fs}px Yodaka,system-ui,sans-serif`; }
+    g.textBaseline = 'bottom'; g.textAlign = align; g.lineWidth = 3; g.strokeStyle = '#000'; g.fillStyle = col;
+    g.strokeText(txt, x, cyp + s * .47); g.fillText(txt, x, cyp + s * .47);
+  };
+  num(t.atk, cxp - s * .43, 'left', '#ffb35c');
+  num(Math.max(0, t.hp), cxp + s * .43, 'right', '#7fe08a');
+  if (doomed) {
+    g.strokeStyle = 'rgba(255,80,80,.9)'; g.lineWidth = s * .06; g.beginPath();
+    g.moveTo(cxp - s*.3, cyp - s*.3); g.lineTo(cxp + s*.3, cyp + s*.3); g.moveTo(cxp + s*.3, cyp - s*.3); g.lineTo(cxp - s*.3, cyp + s*.3); g.stroke();
+  }
+}
+
+// ======================================================================
+// 描画（盤・トレイ・ステータス）
+// ======================================================================
 function render(ghost) {
+  const dpr = window.devicePixelRatio || 1;
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-    const el = cellEls[r * N + c], t = grid[r][c];
-    el.className = 'cell' + (isAlt(r, c) ? ' alt' : '');
-    el.style.background = t ? COLORS[t] : '';
+    const el = cellEls[r * N + c], t = grid[r][c], k = r * N + c;
+    const keepAnim = el.classList.contains('atk') ? ' atk' : el.classList.contains('appear') ? ' appear' : '';
+    el.className = 'cell' + (isAlt(r, c) ? ' alt' : '') + (isMon(t) ? ' mon' + keepAnim : '');
+    if (isMon(t)) {
+      el.style.background = '';
+      const doomed = !!(ghost && ghost.doomed.has(t));
+      const key = `${t.lvl}|${t.hp}|${t.atk}|${doomed}|${cell}`;
+      if (el.dataset.key !== key) {
+        el.dataset.key = key;
+        const S = Math.round(cell * 1.6), inner = cell - 4;
+        let cv = el.querySelector('canvas');
+        if (!cv) { el.innerHTML = ''; cv = document.createElement('canvas'); el.appendChild(cv); }
+        cv.width = S * dpr; cv.height = S * dpr;
+        cv.style.width = cv.style.height = S + 'px';
+        cv.style.left = cv.style.top = (inner - S) / 2 + 'px';
+        const g = cv.getContext('2d');
+        g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, S, S);
+        drawEnemy(g, t, S / 2, S / 2, cell, doomed, false);
+      }
+    } else {
+      if (el.dataset.key) { el.innerHTML = ''; el.dataset.key = ''; }
+      el.style.background = t ? COLORS[t] : vis.has(k) ? vis.get(k) : '';
+    }
   }
   if (ghost) {
     for (const [r, c] of ghost.cells) {
@@ -164,9 +437,26 @@ function render(ghost) {
       if (ghost.full) el.classList.add('full');
       el.style.background = COLORS[ghost.type];
     }
+    for (const [r, c] of ghost.hitMons) cellEls[r * N + c].classList.add('hit');
   }
   $('score').textContent = score;
   $('best').textContent = 'BEST ' + best;
+  renderStats();
+}
+
+function renderStats() {
+  const p = player, ratio = Math.max(0, p.hp) / p.maxHp;
+  const fill = $('hpfill');
+  fill.style.width = ratio * 100 + '%';
+  fill.style.background = ratio > 0.5 ? '#4fb85a' : ratio > 0.25 ? '#d9b52f' : '#d9534f';
+  $('hptext').textContent = Math.max(0, p.hp) + '/' + p.maxHp;
+  $('atkv').textContent = p.atk;
+  $('defv').textContent = p.def;
+}
+
+function bump(id, cls = 'bump') {
+  const el = $(id);
+  el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
 }
 
 function pieceBlocks(p, size, inset) {
@@ -188,9 +478,8 @@ function renderTray() {
   pieces.forEach((p, i) => {
     const s = slotEls[i];
     s.innerHTML = '';
-    s.classList.toggle('used', !p);
-    s.classList.toggle('dead', !!p && !canPlaceAnywhere(p));
-    if (!p) return;
+    s.classList.remove('used');
+    s.classList.toggle('dead', !canPlaceAnywhere(p));
     const el = document.createElement('div');
     el.className = 'piece';
     el.style.left = (sw - p.w * tcell) / 2 + 'px';
@@ -200,11 +489,190 @@ function renderTray() {
   });
 }
 
-// ---- ルール ----
+// 消えたブロックがはじける（DOM）
+function popBlock(r, c, color, delay = 0) {
+  const d = document.createElement('div');
+  d.className = 'fx';
+  d.style.left = cx(c) + 2 + 'px'; d.style.top = cx(r) + 2 + 'px';
+  d.style.width = d.style.height = cell - 4 + 'px';
+  d.style.background = color;
+  d.style.animationDelay = delay + 's';
+  d.addEventListener('animationend', () => d.remove());
+  boardEl.appendChild(d);
+}
+
+// ======================================================================
+// 演出レイヤー（DIGRI の fx と同じ作り：閃光・光の輪・粒・撃破・浮かぶ数字）
+// ======================================================================
+const fxc = $('fxc'), fctx = fxc.getContext('2d');
+let FW = 0, FH = 0, FDPR = 1, shake = 0;
+const slashes = [], impacts = [], parts = [], deaths = [], floats = [], orbs = [], glows = new Map();
+function fxResize() {
+  FDPR = window.devicePixelRatio || 1; FW = innerWidth; FH = innerHeight;
+  fxc.width = FW * FDPR; fxc.height = FH * FDPR;
+}
+function cellScreen(r, c) {
+  const b = boardEl.getBoundingClientRect();
+  return { x: b.left + cx(c) + cell / 2, y: b.top + cx(r) + cell / 2 };
+}
+function elCenter(id) { const r = $(id).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+function rr(g, x, y, w, h, r) {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+// 閃光が当たった所の光（大は敵、小はブロック）
+function spark(p, big) {
+  impacts.push({ x: p.x, y: p.y, age: 0, big });
+  const cs = cell;
+  for (let i = 0; i < (big ? 14 : 6); i++) {
+    const a = Math.random() * Math.PI * 2, sp = cs * (big ? 3 + Math.random() * 4 : 1.5 + Math.random() * 2);
+    parts.push({ x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - cs, s: cs * (big ? .06 + Math.random() * .06 : .04 + Math.random() * .03),
+      c: i % 2 ? '#fff6c8' : '#ffd23a', life: 0, max: .3 + Math.random() * .3, r: 0, vr: (Math.random() - .5) * 20 });
+  }
+}
+// 爆発：大きな光の輪と白い閃き
+function boom(p) { impacts.push({ x: p.x, y: p.y, age: 0, big: true, boom: true }); spark(p, true); }
+// 撃破の粒（DIGRI の burst。big は金色の大爆発）
+function burst(d) {
+  const cs = cell, sc = { x: d.x, y: d.y }, hue = (280 + d.t.lvl * 37) % 360;
+  if (d.big) {
+    const cols = ['#ffd23a', '#ffe680', '#fff6c8', '#ffb020', '#ffd23a', `hsl(${hue},55%,62%)`];
+    for (let i = 0; i < 90; i++) {
+      const a = Math.random() * Math.PI * 2, sp = cs * (.8 + Math.random() * 2.2) * 1.75;
+      parts.push({ x: sc.x + (Math.random() - .5) * cs * .5, y: sc.y + (Math.random() - .5) * cs * .5, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        s: cs * (.08 + Math.random() * .1), c: cols[i % cols.length], life: 0, max: .45 + Math.random() * .35, r: Math.random() * 6, vr: (Math.random() - .5) * 12, g: 0, drag: 1.2 });
+    }
+    return;
+  }
+  const cols = [`hsl(${hue},48%,50%)`, `hsl(${hue},55%,66%)`, `hsl(${hue},40%,34%)`, '#d8cfb8', '#f4ecd2'];
+  for (let i = 0; i < 34; i++) {
+    const a = Math.random() * Math.PI * 2, sp = cs * (2 + Math.random() * 4.5);
+    parts.push({ x: sc.x + (Math.random() - .5) * cs * .4, y: sc.y + (Math.random() - .5) * cs * .4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - cs * 2.2,
+      s: cs * (.08 + Math.random() * .11), c: cols[i % cols.length], life: 0, max: .55 + Math.random() * .4, r: Math.random() * 6, vr: (Math.random() - .5) * 14 });
+  }
+}
+function addFloat(x, y, text, color, big) { floats.push({ x, y, text, color, life: 1, big }); }
+// 光を当てている敵（DIGRI の glowCell）
+function glowAt(g, p, now, b) {
+  const cs = cell, k = Math.min(1, .55 + .25 * Math.sin(now / 1000 * Math.PI * 2 * 6) + .45 * b);
+  g.save(); g.globalAlpha = k; g.shadowColor = b > 0 ? '#fff3b0' : '#fff'; g.shadowBlur = cs * (.4 + .9 * b);
+  const e = cs * .18 * b; rr(g, p.x - cs / 2 + 3 - e, p.y - cs / 2 + 3 - e, cs - 6 + 2 * e, cs - 6 + 2 * e, cs * .14 + e);
+  g.fillStyle = '#fff'; g.fill(); g.restore();
+}
+
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - lastT) / 1000); lastT = now;
+  const g = fctx, cs = cell;
+  g.setTransform(FDPR, 0, 0, FDPR, 0, 0); g.clearRect(0, 0, FW, FH);
+  // 盤のゆれ
+  if (shake > 0) {
+    boardEl.style.transform = `translate(${(Math.random() - .5) * 10 * shake}px,${(Math.random() - .5) * 10 * shake}px)`;
+    shake = Math.max(0, shake - dt);
+    if (!shake) boardEl.style.transform = '';
+  }
+  // 撃破：倒れた顔で少し震えて白く光り、はじける
+  for (let i = deaths.length - 1; i >= 0; i--) {
+    const d = deaths[i]; d.age += dt;
+    if (d.age < .35) {
+      const j = (Math.random() - .5) * cs * .08;
+      drawEnemy(g, d.t, d.x + j, d.y, cs, false, true);
+      if (d.age < .15) { g.globalAlpha = 1 - d.age / .15; rr(g, d.x - cs / 2 + 3, d.y - cs / 2 + 3, cs - 6, cs - 6, cs * .14); g.fillStyle = '#fff'; g.fill(); g.globalAlpha = 1; }
+    } else { burst(d); deaths.splice(i, 1); }
+  }
+  // 剣の閃光：ラインに沿って光の筋が走る
+  for (let i = slashes.length - 1; i >= 0; i--) {
+    const sl = slashes[i]; sl.age += dt; const n = sl.pts.length - 1, h = sl.age / SEG;
+    while (sl.next <= n && sl.next <= h) { const f = sl.evs[sl.next]; if (f) f(); sl.next++; }
+    const P = t => { t = Math.max(0, Math.min(n, t)); const k = Math.min(n - 1, Math.floor(t)), f = t - k;
+      return { x: sl.pts[k].x + (sl.pts[k + 1].x - sl.pts[k].x) * f, y: sl.pts[k].y + (sl.pts[k + 1].y - sl.pts[k].y) * f }; };
+    const head = Math.min(n, h), tail = Math.max(0, h - 2.4);
+    if (tail >= n) { slashes.splice(i, 1); continue; }
+    g.save(); g.lineCap = 'round'; g.shadowColor = '#ffb800'; g.shadowBlur = cs * .8;
+    for (let t = tail; t < head; t += .08) {
+      const a = (t - tail) / Math.max(.01, head - tail), p0 = P(t), p1 = P(Math.min(head, t + .08));
+      g.globalAlpha = a * .45; g.strokeStyle = '#ffb800'; g.lineWidth = cs * .55; g.beginPath(); g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y); g.stroke();
+      g.globalAlpha = a * .8; g.strokeStyle = '#ffd84a'; g.lineWidth = cs * .28; g.beginPath(); g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y); g.stroke();
+      g.globalAlpha = a; g.strokeStyle = '#fff8d8'; g.lineWidth = cs * .1; g.beginPath(); g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y); g.stroke();
+    }
+    if (h <= n) { const hp = P(h); g.globalAlpha = 1; g.fillStyle = '#fff8d8'; g.beginPath(); g.arc(hp.x, hp.y, cs * .2, 0, 7); g.fill(); }
+    g.restore();
+  }
+  // 光っている敵
+  for (const [, o] of glows) glowAt(g, o.p, now, o.boost);
+  // エリアの光：現れて、とどまって、集まる
+  for (let i = orbs.length - 1; i >= 0; i--) {
+    const o = orbs[i]; o.age += dt;
+    let x = o.sx, y = o.sy, sz = cs * .3, alpha = 1;
+    if (o.age < o.appear) {                         // 現れる
+      const k = Math.max(0, o.age / o.appear); sz *= .3 + .7 * k; alpha = k;
+    } else if (o.age < o.appear + o.hold) {         // 一瞬とどまる（ふわっと揺れる）
+      const k = (o.age - o.appear) / o.hold;
+      y -= Math.sin(k * Math.PI) * cs * .12; sz *= 1 + .15 * Math.sin(k * Math.PI);
+    } else {                                        // 集まる（だんだん速く：全部が同時に着く）
+      const p = Math.min(1, (o.age - o.appear - o.hold) / o.fly), e = p * p, u = 1 - e;
+      x = u * u * o.sx + 2 * u * e * o.kx + e * e * o.tx;
+      y = u * u * o.sy + 2 * u * e * o.ky + e * e * o.ty;
+      sz *= 1 - .35 * e;
+      if (o.px !== undefined) {                     // 尾
+        g.save(); g.globalAlpha = .5; g.strokeStyle = '#ffe680'; g.lineCap = 'round'; g.lineWidth = sz * .9;
+        g.shadowColor = '#ffb800'; g.shadowBlur = cs * .5;
+        g.beginPath(); g.moveTo(o.px, o.py); g.lineTo(x, y); g.stroke(); g.restore();
+      }
+      o.px = x; o.py = y;
+      if (p >= 1) { orbs.splice(i, 1); continue; }
+    }
+    g.save(); g.globalAlpha = alpha; g.shadowColor = '#ffd23a'; g.shadowBlur = cs * .7;
+    const grd = g.createRadialGradient(x, y, 0, x, y, sz);
+    grd.addColorStop(0, '#ffffff'); grd.addColorStop(.45, '#fff3b0'); grd.addColorStop(1, 'rgba(255,200,40,0)');
+    g.fillStyle = grd; g.beginPath(); g.arc(x, y, sz, 0, 7); g.fill(); g.restore();
+  }
+  // 当たった所の光の輪
+  for (let i = impacts.length - 1; i >= 0; i--) {
+    const m = impacts[i]; m.age += dt; const T = m.boom ? .5 : m.big ? .35 : .2, p = m.age / T;
+    if (p >= 1) { impacts.splice(i, 1); continue; }
+    const R2 = m.boom ? 1.25 : m.big ? .55 : .3;
+    g.save(); g.globalAlpha = 1 - p; g.strokeStyle = m.boom ? '#ffd84a' : '#fff6c8'; g.lineWidth = cs * (m.boom ? .16 : m.big ? .1 : .05) * (1 - p);
+    if (m.boom) { g.shadowColor = '#ffb800'; g.shadowBlur = cs * .5; }
+    g.beginPath(); g.arc(m.x, m.y, cs * (.2 + R2 * p), 0, 7); g.stroke();
+    if (m.big) { g.globalAlpha = (1 - p) * .8; g.fillStyle = '#fff'; g.beginPath(); g.arc(m.x, m.y, cs * (m.boom ? .7 : .35) * (1 - p), 0, 7); g.fill(); }
+    g.restore();
+  }
+  // 粒
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const q = parts[i]; q.life += dt; if (q.life >= q.max) { parts.splice(i, 1); continue; }
+    q.vy += cs * (q.g ?? 9) * dt;
+    if (q.drag) { const k = Math.max(0, 1 - q.drag * dt); q.vx *= k; q.vy *= k; }
+    q.x += q.vx * dt; q.y += q.vy * dt; q.r += q.vr * dt;
+    g.save(); g.globalAlpha = Math.min(1, (1 - q.life / q.max) * 1.6); g.translate(q.x, q.y); g.rotate(q.r);
+    g.fillStyle = q.c; g.fillRect(-q.s / 2, -q.s / 2, q.s, q.s); g.restore();
+  }
+  // 浮かぶ数字
+  g.textBaseline = 'middle'; g.textAlign = 'center';
+  for (let i = floats.length - 1; i >= 0; i--) {
+    const f = floats[i]; f.life -= dt * .8; if (f.life <= 0) { floats.splice(i, 1); continue; }
+    g.globalAlpha = Math.min(1, f.life * 1.5);
+    const fs = f.big ? cs * .62 : cs * .45; g.font = `bold ${fs}px Yodaka,system-ui,sans-serif`;
+    const Y = f.y - (1 - f.life) * cs * .8;
+    g.lineWidth = 4; g.strokeStyle = '#000'; g.strokeText(f.text, f.x, Y); g.fillStyle = f.color; g.fillText(f.text, f.x, Y);
+  }
+  g.globalAlpha = 1;
+  if (AC && !document.hidden) {
+    if (AC.state !== 'running') { try { const r = AC.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+    else if (AC.currentTime !== lastCT) { lastCT = AC.currentTime; lastWall = now; audioStale = false; }
+    else if (now - lastWall > 700) audioStale = true;
+  }
+  requestAnimationFrame(frame);
+}
+const wait = s => new Promise(r => setTimeout(r, s * 1000));
+
+// ======================================================================
+// ルール
+// ======================================================================
 function fits(p, r0, c0, g = grid) {
   for (const [r, c] of p.cells) {
-    const rr = r0 + r, cc = c0 + c;
-    if (rr < 0 || cc < 0 || rr >= N || cc >= N || g[rr][cc]) return false;
+    const rr2 = r0 + r, cc = c0 + c;
+    if (rr2 < 0 || cc < 0 || rr2 >= N || cc >= N || g[rr2][cc]) return false;
   }
   return true;
 }
@@ -212,128 +680,296 @@ function canPlaceAnywhere(p, g = grid) {
   for (let r = 0; r <= N - p.h; r++) for (let c = 0; c <= N - p.w; c++) if (fits(p, r, c, g)) return true;
   return false;
 }
-function fullAreas(g) {
-  const res = [];
-  for (let a = 0; a < 4; a++) {
-    const r0 = (a >> 1) * 4, c0 = (a & 1) * 4;
+// 埋まった横ライン・縦ライン・エリア
+function findClears(g) {
+  const rows = [], cols = [], areas = [];
+  for (let r = 0; r < N; r++) if (g[r].every(Boolean)) rows.push(r);
+  for (let c = 0; c < N; c++) if (g.every(row => row[c])) cols.push(c);
+  for (let a = 0; a < NA; a++) {
+    const r0 = areaR0(a), c0 = areaC0(a);
     let full = true;
-    for (let r = r0; r < r0 + 4 && full; r++) for (let c = c0; c < c0 + 4; c++) if (!g[r][c]) { full = false; break; }
-    if (full) res.push([r0, c0]);
+    for (let r = r0; r < r0 + AS && full; r++) for (let c = c0; c < c0 + AS; c++) if (!g[r][c]) { full = false; break; }
+    if (full) areas.push(a);
   }
-  return res;
+  return { rows, cols, areas, any: rows.length + cols.length + areas.length > 0 };
+}
+const lineHits = (cl, r, c) => (cl.rows.includes(r) ? 1 : 0) + (cl.cols.includes(c) ? 1 : 0);
+// モンスターへのダメージ：ライン1本ごとに ATK、エリアは 2×ATK
+function damageAt(cl, r, c) {
+  return (lineHits(cl, r, c) + (cl.areas.includes(areaOf(r, c)) ? 2 : 0)) * player.atk;
+}
+function inClears(cl, r, c) {
+  return cl.rows.includes(r) || cl.cols.includes(c) || cl.areas.includes(areaOf(r, c));
+}
+function monsterCells() {
+  const out = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (isMon(grid[r][c])) out.push([r, c]);
+  return out;
 }
 
-function place(i, r0, c0) {
+function hitMonster(r, c, dmg, big) {
+  const t = grid[r][c], p = cellScreen(r, c);
+  glows.delete(t);
+  t.hp -= dmg;
+  addFloat(p.x, p.y - cell * .3, '-' + dmg, '#ffb35c', true);
+  if (t.hp <= 0) {
+    grid[r][c] = null;
+    deaths.push({ t: Object.assign({}, t, { dead: true }), x: p.x, y: p.y, age: 0, big });
+    boom(p); SE.cry();
+    return true;
+  }
+  spark(p, true);
+  return false;
+}
+
+// 1手の流れ：置く → 消す（演出） → 育つ → モンスターの攻撃 → 新しいモンスター
+async function place(i, r0, c0) {
   const p = pieces[i];
+  busy = true;
   for (const [r, c] of p.cells) grid[r0 + r][c0 + c] = p.type;
   pieces[i] = randPiece();
-  const areas = fullAreas(grid);
-  for (const [ar, ac] of areas) {
-    for (let r = ar; r < ar + 4; r++) for (let c = ac; c < ac + 4; c++) {
-      spawnFx(r, c, grid[r][c]);
-      grid[r][c] = null;
+  SE.place();
+
+  const cl = findClears(grid);
+  // 消えるブロックはデータから先に消し、演出が通るまで色だけ残す
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const t = grid[r][c];
+    if (inClears(cl, r, c) && !isMon(t)) { vis.set(r * N + c, COLORS[t]); grid[r][c] = null; }
+  }
+  render(); renderTray();
+
+  // ---- 1. ライン消し：DIGRI の剣と同じ閃光が走り、ためて、爆発 ----
+  const lines = [...cl.rows.map(r => ({ cells: [...Array(N).keys()].map(c => [r, c]) })),
+                 ...cl.cols.map(c => ({ cells: [...Array(N).keys()].map(r => [r, c]) }))];
+  if (lines.length) {
+    const touched = new Map();   // モンスター → [r, c]
+    let ti = 0;
+    SE.sword(lines.length * 8); SE.zip((N - 1) * SEG);
+    for (const ln of lines) {
+      const evs = ln.cells.map(([r, c]) => () => {
+        const k = r * N + c, pt = cellScreen(r, c), t = grid[r][c];
+        if (isMon(t)) {
+          if (!touched.has(t)) { touched.set(t, [r, c]); glows.set(t, { p: pt, boost: 0 }); SE.touch(ti++); }
+          spark(pt, false);
+        } else if (vis.has(k)) {
+          popBlock(r, c, vis.get(k)); vis.delete(k); spark(pt, false); render();
+        }
+      });
+      slashes.push({ pts: ln.cells.map(([r, c]) => cellScreen(r, c)), evs, age: 0, next: 0 });
+    }
+    await wait((N - 1) * SEG + .05);
+    if (touched.size) {
+      SE.charge();
+      const t0 = performance.now();
+      while (performance.now() - t0 < CHARGE * 1000) {
+        const k = Math.min(1, (performance.now() - t0) / (CHARGE * 1000));
+        for (const [m] of touched) if (glows.has(m)) glows.get(m).boost = k;
+        await wait(1 / 60);
+      }
+      let kills = 0;
+      for (const [m, [r, c]] of touched) if (grid[r][c] === m && hitMonster(r, c, lineHits(cl, r, c) * player.atk, false)) kills++;
+      shake = kills ? .45 : .2; kills ? SE.explode() : SE.hit();
+      render();
+    }
+    // 自分が育つ：縦は ATK、横は DEF
+    if (cl.cols.length) {
+      player.atk += cl.cols.length; bump('atk'); SE.smith();
+      const q = elCenter('atk'); addFloat(q.x, q.y - 26, '+' + cl.cols.length, '#ffb35c', true);
+    }
+    if (cl.rows.length) {
+      player.def += cl.rows.length; bump('def'); SE.shield();
+      const q = elCenter('def'); addFloat(q.x, q.y - 26, '+' + cl.rows.length, '#6fa8ff', true);
+    }
+    renderStats();
+    await wait(touched.size ? .45 : .25);
+  }
+
+  // ---- 2. エリア消し：エリアの全マスから光が現れ、一瞬とどまり、モンスターへ集まって同時に当たる ----
+  if (cl.areas.length) {
+    const APPEAR = .18, HOLD = .3, FLY = .42;
+    const hits = [];      // [r, c]：光が当たるモンスター
+    let toHp = false;
+    for (const a of cl.areas) {
+      const r0 = areaR0(a), c0 = areaC0(a);
+      const targets = [];
+      for (let r = r0; r < r0 + AS; r++) for (let c = c0; c < c0 + AS; c++) if (isMon(grid[r][c])) targets.push([r, c]);
+      targets.forEach(rc => hits.push(rc));
+      const hpPt = elCenter('hpbar');
+      let n = 0;
+      for (let r = r0; r < r0 + AS; r++) for (let c = c0; c < c0 + AS; c++) {
+        if (isMon(grid[r][c])) continue;
+        const k = r * N + c, s = cellScreen(r, c);
+        if (vis.has(k)) { popBlock(r, c, vis.get(k), 0); vis.delete(k); }
+        let tx, ty;
+        if (targets.length) { const tg = targets[n++ % targets.length], q = cellScreen(tg[0], tg[1]); tx = q.x; ty = q.y; }
+        else { tx = hpPt.x; ty = hpPt.y; toHp = true; }
+        const side = (Math.random() - .5) * cell * 2.4;
+        orbs.push({ sx: s.x, sy: s.y, tx, ty, kx: (s.x + tx) / 2 + side, ky: Math.min(s.y, ty) - cell * (.6 + Math.random() * .8),
+          age: -((r - r0) + (c - c0)) * .012, appear: APPEAR, hold: HOLD, fly: FLY });
+      }
+    }
+    render();
+    SE.rise();
+    await wait(APPEAR + .06 + HOLD);
+    for (const [r, c] of hits) glows.set(grid[r][c], { p: cellScreen(r, c), boost: .6 });
+    SE.charge();
+    await wait(FLY);
+    let kills = 0;
+    for (const [r, c] of hits) if (isMon(grid[r][c]) && hitMonster(r, c, 2 * player.atk * cl.areas.filter(a => a === areaOf(r, c)).length, true)) kills++;
+    if (hits.length) { shake = kills ? .5 : .25; kills ? SE.explode() : SE.hit(); }
+    if (toHp) SE.absorb();
+    // 体力：最大+1、満タン
+    player.maxHp += cl.areas.length; player.hp = player.maxHp;
+    bump('hpbar'); SE.potion();
+    const q = elCenter('hpbar'); addFloat(q.x, q.y - 30, 'MAX +' + cl.areas.length, '#7fe08a', true);
+    render();
+    await wait(.45);
+  }
+
+  // 得点
+  score += cl.rows.length + cl.cols.length + cl.areas.length;
+  if (score > best) { best = score; localStorage.setItem(MODES[mode].bestKey, best); }
+  vis.clear();
+  render();
+
+  // ---- 3. 残ったモンスターの攻撃（1体ごとに 攻撃力−DEF、0未満は0） ----
+  const attackers = monsterCells();
+  if (attackers.length) {
+    await wait(.15);
+    for (const [r, c] of attackers) { const el = cellEls[r * N + c]; el.classList.remove('atk'); void el.offsetWidth; el.classList.add('atk'); }
+    SE.enemyAtk();
+    await wait(.2);
+    let taken = 0;
+    for (const [r, c] of attackers) taken += Math.max(0, grid[r][c].atk - player.def);
+    if (taken > 0) {
+      player.hp -= taken;
+      bump('hpbar', 'hurt'); SE.hurt();
+      const q = elCenter('hpbar'); addFloat(q.x, q.y - 30, '-' + taken, '#ff6b6b', true);
+    } else {
+      SE.block();
+      const q = elCenter('def'); addFloat(q.x, q.y - 26, 'BLOCK', '#6fa8ff', false);
+    }
+    renderStats();
+    await wait(.3);
+    for (const [r, c] of attackers) cellEls[r * N + c].classList.remove('atk');
+  }
+
+  // ---- 4. 新しいモンスター（出た手には攻撃しない） ----
+  if (player.hp > 0) {
+    const pos = maybeSpawn();
+    if (pos) {
+      render();
+      const el = cellEls[pos[0] * N + pos[1]];
+      el.classList.remove('appear'); void el.offsetWidth; el.classList.add('appear');
+      SE.spawn();
+      setTimeout(() => el.classList.remove('appear'), 500);
     }
   }
-  score += areas.length;
-  // 10点ごとに、消えたエリアへ白ブロックを1個ずつ増やす（最大6個）
-  const whites = Math.min(6, Math.floor(score / 10));
-  if (whites) for (const [ar, ac] of areas) addWhites(ar, ac, whites);
-  if (score > best) { best = score; localStorage.setItem('tanbonota.best', best); }
+
+  busy = false;
   afterChange();
 }
 
 function afterChange() {
   render();
   renderTray();
-  if (!anyMoveLeft()) setTimeout(gameOver, 500);
-}
-
-// エリアの並びを入れ替えれば置ける場合も「まだ置ける」とみなす
-const PERMS = (function perms(a) {
-  if (a.length <= 1) return [a];
-  return a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p]));
-})([0, 1, 2, 3]);
-function arranged(perm) {
-  const g = Array.from({ length: N }, () => Array(N).fill(null));
-  for (let a = 0; a < 4; a++) {
-    const s = perm[a];
-    const tr = (a >> 1) * 4, tc = (a & 1) * 4, sr = (s >> 1) * 4, sc = (s & 1) * 4;
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) g[tr + r][tc + c] = grid[sr + r][sc + c];
+  if (!gameEnded && (player.hp <= 0 || !anyMoveLeft())) {
+    gameEnded = true;
+    setTimeout(() => { SE.gameover(); gameOver(); }, 600);
   }
-  return g;
-}
-function anyMoveLeft() {
-  return PERMS.some(perm => {
-    const g = arranged(perm);
-    return pieces.some(p => {
-      for (let k = 0; k < 4; k++, p = rotated(p)) if (canPlaceAnywhere(p, g)) return true;
-      return false;
-    });
-  });
 }
 
-// ---- 白ブロック ----
-// 全テトリミノの全向き
+// エリアの並びを入れ替えれば置ける場合も「まだ置ける」とみなす。
+// 入れ替えでどの並びにもできるので、ミノ（最長4マス）が収まる「2×2エリア分の窓」に
+// どのエリアを並べても置けないときだけ詰み。窓に並べるエリアの組を全部試す
+function anyMoveLeft() {
+  const rots = [];
+  for (const p0 of pieces) { let p = p0; for (let k = 0; k < 4; k++, p = rotated(p)) rots.push(p); }
+  if (rots.some(p => canPlaceAnywhere(p))) return true;
+  const W = Math.min(N, 2 * AS), w = Array.from({ length: W }, () => Array(W).fill(null));
+  const slots = AN === 1 ? 1 : 4;
+  const fill = (slot, a) => {
+    const tr = (slot >> 1) * AS, tc = (slot & 1) * AS, sr = areaR0(a), sc = areaC0(a);
+    for (let r = 0; r < AS; r++) for (let c = 0; c < AS; c++) w[tr + r][tc + c] = grid[sr + r][sc + c];
+  };
+  const used = new Set();
+  const tryWin = () => rots.some(p => {
+    for (let r = 0; r <= W - p.h; r++) for (let c = 0; c <= W - p.w; c++) if (fits(p, r, c, w)) return true;
+    return false;
+  });
+  const rec = slot => {
+    if (slot === slots) return tryWin();
+    for (let a = 0; a < NA; a++) {
+      if (used.has(a)) continue;
+      used.add(a); fill(slot, a);
+      const ok = rec(slot + 1);
+      used.delete(a);
+      if (ok) return true;
+    }
+    return false;
+  };
+  return rec(0);
+}
+
+// ======================================================================
+// モンスターの出現
+// ======================================================================
 const ALL_SHAPES = TYPES.flatMap(t => {
   const out = [];
   let c = SHAPES[t];
   for (let k = 0; k < 4; k++, c = rotate(c)) out.push(makePiece(t, c));
   return out;
 });
-// エリアの空きマスが、どれもエリア内に収まるミノで覆えるか（囲まれた穴がないか）
-// エリア内に置けるミノの位置（同じマスの組は1つに）
-const AREA_PLACEMENTS = (() => {
+// エリア内に置けるミノの位置（同じマスの組は1つに）。エリアの大きさごとに作る
+let AREA_PLACEMENTS = [];
+function buildPlacements() {
   const seen = new Map();
-  for (const s of ALL_SHAPES) for (let r0 = 0; r0 <= 4 - s.h; r0++) for (let c0 = 0; c0 <= 4 - s.w; c0++) {
-    const idx = s.cells.map(([r, c]) => (r0 + r) * 4 + c0 + c).sort((a, b) => a - b);
+  for (const s of ALL_SHAPES) for (let r0 = 0; r0 <= AS - s.h; r0++) for (let c0 = 0; c0 <= AS - s.w; c0++) {
+    const idx = s.cells.map(([r, c]) => (r0 + r) * AS + c0 + c).sort((a, b) => a - b);
     seen.set(idx.join(), idx);
   }
-  return [...seen.values()];
-})();
-// 穴があれば -1。なければ難しさ（覆えるミノの置き方が少ないマスほど大きく効く）
-function whitesHardness(w) {
-  const cnt = Array(16).fill(0);
-  for (const idx of AREA_PLACEMENTS) if (idx.every(i => !w.has(i))) idx.forEach(i => cnt[i]++);
-  let h = 0;
-  for (let i = 0; i < 16; i++) if (!w.has(i)) { if (!cnt[i]) return -1; h += 1 / cnt[i]; }
-  return h;
+  AREA_PLACEMENTS = [...seen.values()];
 }
-const whitesOk = w => whitesHardness(w) >= 0;
-
-// 70点で20%、10点ごとに+5%、最大80%
-const HARD_FROM = 70, HARD_START = 0.20, HARD_STEP = 0.05, HARD_MAX = 0.80;
-const hardRate = s => s < HARD_FROM ? 0 : Math.min(HARD_MAX, HARD_START + Math.floor((s - HARD_FROM) / 10) * HARD_STEP);
-// 空きは最低4マス残す。その数で穴のない配置が見つからなければ1個減らして探し直す
-// 70点からは hardRate の確率で、穴のない配置の中から難しいものを選ぶ
-function addWhites(ar, ac, want) {
-  const hard = Math.random() < hardRate(score);
-  for (let k = Math.min(want, 12); k > 0; k--) if (tryWhites(ar, ac, k, hard)) return;
+// occ: エリア内の埋まっているマス（0〜AS×AS−1）。bad = エリア内のミノで覆えない空きマスの数、
+// hard = 覆える置き方が少ないマスほど大きく効く難しさ
+function areaInfo(occ) {
+  const M = AS * AS, cnt = Array(M).fill(0);
+  for (const idx of AREA_PLACEMENTS) if (idx.every(i => !occ.has(i))) idx.forEach(i => cnt[i]++);
+  let bad = 0, hard = 0;
+  for (let i = 0; i < M; i++) if (!occ.has(i)) { if (!cnt[i]) bad++; else hard += 1 / cnt[i]; }
+  return { bad, hard };
 }
-function tryWhites(ar, ac, k, hard) {
-  let bestW = null, bestH = -1, found = 0;
-  for (let tries = 0; tries < 2000 && found < (hard ? 300 : 1); tries++) {
-    const pool = [...Array(16).keys()];
-    for (let i = 15; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
-    const w = new Set(pool.slice(0, k));
-    const h = whitesHardness(w);
-    if (h < 0) continue;
-    found++;
-    if (h > bestH) { bestH = h; bestW = w; }
+function areaOcc(a) {
+  const r0 = areaR0(a), c0 = areaC0(a), occ = new Set();
+  for (let i = 0; i < AS * AS; i++) if (grid[r0 + Math.floor(i / AS)][c0 + i % AS]) occ.add(i);
+  return occ;
+}
+// 出してよい位置：そこに出ても、エリアに新しい「埋められない穴」ができない空きマス
+function spawnCandidates() {
+  const out = [];
+  for (let a = 0; a < NA; a++) {
+    const occ = areaOcc(a), base = areaInfo(occ).bad;
+    const r0 = areaR0(a), c0 = areaC0(a);
+    for (let i = 0; i < AS * AS; i++) {
+      if (occ.has(i)) continue;
+      occ.add(i);
+      const info = areaInfo(occ);
+      occ.delete(i);
+      if (info.bad <= base) out.push({ r: r0 + Math.floor(i / AS), c: c0 + i % AS, hard: info.hard });
+    }
   }
-  if (!bestW) return false;
-  for (const i of bestW) grid[ar + (i >> 2)][ac + (i & 3)] = 'W';
-  return true;
+  return out;
 }
-
-function spawnFx(r, c, type) {
-  const d = document.createElement('div');
-  d.className = 'fx';
-  d.style.left = cx(c) + 2 + 'px'; d.style.top = cx(r) + 2 + 'px';
-  d.style.width = d.style.height = cell - 4 + 'px';
-  d.style.background = COLORS[type];
-  d.style.animationDelay = ((r % 4) + (c % 4)) * 0.025 + 's';
-  d.addEventListener('animationend', () => d.remove());
-  boardEl.appendChild(d);
+function maybeSpawn() {
+  if (monsterCells().length >= monsterCap(score)) return null;
+  if (Math.random() >= spawnRate(score)) return null;
+  const cands = spawnCandidates();
+  if (!cands.length) return null;
+  let pick;
+  if (Math.random() < hardRate(score)) pick = cands.reduce((a, b) => (b.hard > a.hard ? b : a));
+  else pick = cands[rnd(cands.length)];
+  grid[pick.r][pick.c] = { m: 1, hp: monsterHp(score), atk: monsterAtk(score), lvl: monsterLvl(score) };
+  return [pick.r, pick.c];
 }
 
 function gameOver() {
@@ -342,21 +978,29 @@ function gameOver() {
   $('retry').focus();
 }
 
-function newGame() {
+function newGame(m = mode) {
+  mode = m; localStorage.setItem('tanbonota.mode', mode);
+  ({ AS, AN } = MODES[mode]); N = AS * AN; NA = AN * AN;
+  best = +(localStorage.getItem(MODES[mode].bestKey) || 0);
+  buildBoard(); buildPlacements();
   grid = Array.from({ length: N }, () => Array(N).fill(null));
   pieces = [randPiece(), randPiece(), randPiece()];
   score = 0;
+  player = { hp: PLAYER_START.hp, maxHp: PLAYER_START.hp, atk: PLAYER_START.atk, def: PLAYER_START.def };
+  gameEnded = false; busy = false;
+  vis.clear(); glows.clear();
   $('over').hidden = true;
-  render();
-  renderTray();
+  layout();
 }
 
-// ---- ドラッグ ----
+// ======================================================================
+// ドラッグ（ミノ）
+// ======================================================================
 let drag = null;
 
 function startDrag(e, i) {
   const p = pieces[i];
-  if (!p || drag || adrag) return;
+  if (!p || drag || adrag || gameEnded) return;
   e.preventDefault();
   // 動かすまではタップ扱い（離せば回転）
   drag = { i, p, id: e.pointerId, lift: e.pointerType === 'mouse' ? 0 : cell * 1.2, snap: null,
@@ -374,7 +1018,7 @@ function goLive() {
 function moveDrag(e) {
   if (!drag || e.pointerId !== drag.id) return;
   if (!drag.live) {
-    if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 10) return;
+    if (busy || Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 10) return;
     goLive();
   }
   const p = drag.p;
@@ -383,15 +1027,17 @@ function moveDrag(e) {
   dragEl.style.transform = `translate(${left}px, ${top}px)`;
   const rect = boardEl.getBoundingClientRect();
   const c0 = colAt(left - rect.left + cell / 2), r0 = colAt(top - rect.top + cell / 2);
-  if (fits(p, r0, c0)) {
+  if (!busy && fits(p, r0, c0)) {
     const g = grid.map(row => row.slice());
     for (const [r, c] of p.cells) g[r0 + r][c0 + c] = p.type;
-    const full = fullAreas(g).length > 0;
+    const cl = findClears(g);
+    const hitMons = cl.any ? monsterCells().filter(([r, c]) => inClears(cl, r, c)) : [];
+    const doomed = new Set(hitMons.filter(([r, c]) => damageAt(cl, r, c) >= grid[r][c].hp).map(([r, c]) => grid[r][c]));
     drag.snap = [r0, c0];
-    render({ type: p.type, cells: p.cells.map(([r, c]) => [r0 + r, c0 + c]), full });
+    render({ type: p.type, cells: p.cells.map(([r, c]) => [r0 + r, c0 + c]), full: cl.any, hitMons, doomed });
   } else {
     drag.snap = null;
-    render();
+    if (!busy) render();
   }
 }
 
@@ -400,30 +1046,39 @@ function endDrag(e) {
   const { i, snap, live } = drag;
   drag = null;
   if (!live) {
-    if (e.type === 'pointerup') { pieces[i] = rotated(pieces[i]); renderTray(); }
+    if (e.type === 'pointerup') { pieces[i] = rotated(pieces[i]); renderTray(); SE.click(); }
     return;
   }
   dragEl.style.display = 'none';
-  if (snap) place(i, snap[0], snap[1]);
-  else { render(); renderTray(); }
+  if (snap && !busy) place(i, snap[0], snap[1]);
+  else { SE.cancel(); if (!busy) render(); renderTray(); }
 }
 
-// ---- エリアの入れ替え（ドラッグで上下左右） ----
+// ======================================================================
+// エリアの入れ替え
+// フリックした向きの隣のエリアと入れ替え。端からさらに外へはじくと反対の端と入れ替わる
+// （2×2 では、縦なら上でも下でも上下、横なら左でも右でも左右が入れ替わる）
+// ======================================================================
 let adrag = null;
-const areaOf = (r, c) => (r >> 2) * 2 + (c >> 2);
 const areaEls = a => cellEls.filter((_, k) => areaOf(k / N | 0, k % N) === a);
-const STEP = () => 4 * cell + gap;
+const STEP = () => AS * cell + gap;
+// 入れ替える相手と、相手までのエリア数（符号つき）
+function partnerOf(a, axis, sign) {
+  const ar = Math.floor(a / AN), ac = a % AN;
+  if (axis === 'x') { const nc = (ac + sign + AN) % AN; return { t: ar * AN + nc, steps: nc - ac }; }
+  const nr = (ar + sign + AN) % AN; return { t: nr * AN + ac, steps: nr - ar };
+}
 
-function setAreaOffset(d, axis, cls) {
+function setAreaOffset(dSrc, dDst, axis, cls) {
   for (const el of cellEls) { el.style.transform = ''; el.classList.remove('moving', 'snap'); }
   if (!adrag || adrag.target < 0) return;
   const t = v => axis === 'x' ? `translate(${v}px,0)` : `translate(0,${v}px)`;
-  for (const el of areaEls(adrag.a)) { el.style.transform = t(d); el.classList.add('moving'); if (cls) el.classList.add(cls); }
-  for (const el of areaEls(adrag.target)) { el.style.transform = t(-d); if (cls) el.classList.add(cls); }
+  for (const el of areaEls(adrag.a)) { el.style.transform = t(dSrc); el.classList.add('moving'); if (cls) el.classList.add(cls); }
+  for (const el of areaEls(adrag.target)) { el.style.transform = t(dDst); if (cls) el.classList.add(cls); }
 }
 
 boardEl.addEventListener('pointerdown', e => {
-  if (drag || adrag) return;
+  if (drag || adrag || gameEnded || busy) return;
   const rect = boardEl.getBoundingClientRect();
   const r = colAt(e.clientY - rect.top), c = colAt(e.clientX - rect.left);
   if (r < 0 || c < 0 || r >= N || c >= N) return;
@@ -434,34 +1089,43 @@ boardEl.addEventListener('pointerdown', e => {
 function moveArea(e) {
   if (!adrag || adrag.busy || e.pointerId !== adrag.id) return;
   const dx = e.clientX - adrag.x0, dy = e.clientY - adrag.y0, S = STEP();
-  const ar = adrag.a >> 1, ac = adrag.a & 1;
   const axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
-  let d = axis === 'x' ? dx : dy, target = -1;
-  if (axis === 'x') { const nc = ac + Math.sign(d); if (d && nc >= 0 && nc <= 1) target = ar * 2 + nc; }
-  else { const nr = ar + Math.sign(d); if (d && nr >= 0 && nr <= 1) target = nr * 2 + ac; }
-  if (target < 0) d = 0;
-  adrag.axis = axis; adrag.target = target; adrag.d = Math.max(-S, Math.min(S, d));
-  setAreaOffset(adrag.d, axis);
+  const d = axis === 'x' ? dx : dy;
+  adrag.axis = axis; adrag.d = d;
+  if (!d) { adrag.target = -1; setAreaOffset(0, 0, axis); return; }
+  const pt = partnerOf(adrag.a, axis, Math.sign(d));
+  adrag.target = pt.t; adrag.steps = pt.steps;
+  if (Math.abs(pt.steps) === 1 && Math.sign(pt.steps) === Math.sign(d)) {
+    // 隣へ：2つが近づく
+    const v = Math.max(-S, Math.min(S, d));
+    setAreaOffset(v, -v, axis);
+  } else {
+    // 端から外へ：少しだけ動いて見せる（離せば反対の端と入れ替わる）
+    const v = Math.max(-cell, Math.min(cell, d)) * 0.6;
+    setAreaOffset(v, 0, axis);
+  }
 }
 
 function endArea(e) {
   if (!adrag || adrag.busy || e.pointerId !== adrag.id) return;
-  const S = STEP(), { a, target, d, axis } = adrag;
+  const { a, target, d, axis } = adrag;
   adrag.busy = true;
-  const swap = target >= 0 && Math.abs(d) > S * 0.3;
-  requestAnimationFrame(() => setAreaOffset(swap ? Math.sign(d) * S : 0, axis, 'snap'));
+  const swap = target >= 0 && Math.abs(d) > cell * 0.6;
+  const S = STEP() * (adrag.steps || 0);
+  requestAnimationFrame(() => (swap ? setAreaOffset(S, -S, axis, 'snap') : setAreaOffset(0, 0, axis, 'snap')));
+  if (swap) SE.shuffle();
   setTimeout(() => {
     adrag = null;
-    setAreaOffset(0);
-    if (swap) { swapAreas(a, target); afterChange(); }
+    setAreaOffset(0, 0);
+    if (swap) { swapAreas(a, target); afterChange(); } else render();
   }, 170);
 }
 
 function swapAreas(a, b) {
-  const ar = (a >> 1) * 4, ac = (a & 1) * 4, br = (b >> 1) * 4, bc = (b & 1) * 4;
-  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
-    const t = grid[ar + r][ac + c];
-    grid[ar + r][ac + c] = grid[br + r][bc + c];
+  const ar = areaR0(a), ac2 = areaC0(a), br = areaR0(b), bc = areaC0(b);
+  for (let r = 0; r < AS; r++) for (let c = 0; c < AS; c++) {
+    const t = grid[ar + r][ac2 + c];
+    grid[ar + r][ac2 + c] = grid[br + r][bc + c];
     grid[br + r][bc + c] = t;
   }
 }
@@ -470,10 +1134,51 @@ window.addEventListener('pointermove', e => { moveDrag(e); moveArea(e); });
 window.addEventListener('pointerup', e => { endDrag(e); endArea(e); });
 window.addEventListener('pointercancel', e => { endDrag(e); endArea(e); });
 window.addEventListener('resize', layout);
-$('retry').addEventListener('click', newGame);
+$('retry').addEventListener('click', () => { audioReset(); SE.start(); newGame(); });
+$('se').addEventListener('click', () => { setMute(!muted); if (!muted) SE.click(); });
 
+// ======================================================================
+// トップメニュー：盤の形を選ぶ
+// ======================================================================
+function showTitle() {
+  gameEnded = true;
+  $('over').hidden = true;
+  const box = $('modes');
+  box.innerHTML = '';
+  for (const m of [4, 3]) {
+    const { AS: s, AN: n } = MODES[m];
+    const b = document.createElement('button');
+    b.className = 'mode' + (m === mode ? ' sel' : '');
+    // 小さな盤の絵
+    const pic = document.createElement('div');
+    pic.className = 'pic';
+    pic.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+    for (let a = 0; a < n * n; a++) {
+      const ar = document.createElement('div');
+      ar.className = 'ar' + ((Math.floor(a / n) + a % n) % 2 ? ' alt' : '');
+      ar.style.gridTemplateColumns = `repeat(${s}, 1fr)`;
+      for (let i = 0; i < s * s; i++) ar.appendChild(document.createElement('i'));
+      pic.appendChild(ar);
+    }
+    b.appendChild(pic);
+    const lb = document.createElement('div');
+    lb.className = 'lb';
+    lb.innerHTML = `${s}×${s} × ${n * n}<small>BEST ${+(localStorage.getItem(MODES[m].bestKey) || 0)}</small>`;
+    b.appendChild(lb);
+    b.addEventListener('click', () => { audioReset(); SE.start(); $('title').hidden = true; newGame(m); });
+    box.appendChild(b);
+  }
+  $('title').hidden = false;
+}
+$('menu').addEventListener('click', () => { SE.click(); showTitle(); });
+$('menu2').addEventListener('click', () => { SE.click(); showTitle(); });
+
+setMute(muted);
 newGame();
-layout();
+showTitle();
+requestAnimationFrame(frame);
+// フォントが読み込まれたら数字を描き直す
+if (document.fonts) document.fonts.load('bold 16px Yodaka').then(() => { for (const el of cellEls) el.dataset.key = ''; render(); }).catch(() => {});
 </script>
 </body>
 </html>
