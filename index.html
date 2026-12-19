@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  TanbonoTa
+  Maison de Tetra
   © 2026 daisuqe. All rights reserved.
   本ゲームの著作権は daisuqe が保有します。無断での複製・改変・再配布・転載を禁じます。
   Unauthorized copying, modification, redistribution, or reposting is prohibited.
@@ -10,7 +10,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>TanbonoTa</title>
+<title>Maison de Tetra</title>
 <meta name="author" content="daisuqe">
 <meta name="copyright" content="Copyright (c) 2026 daisuqe. All rights reserved.">
 <style>
@@ -127,7 +127,7 @@
   }
   #title[hidden] { display: none; }
   #title > h1 { margin-top: auto; }   /* 中身は真ん中、著作権は一番下（入らなければスクロール） */
-  @media (max-height: 480px) { #title { gap: 10px; padding-top: 10px; } #title h1 { font-size: 32px; } .mode.ask .pic { width: 64px; height: 64px; gap: 2px; } }
+  @media (max-height: 480px) { #title { gap: 10px; padding-top: 10px; } #title h1 { font-size: 40px; } #title h1 small { font-size: 20px; margin-bottom: 4px; } .mode.ask .pic { width: 64px; height: 64px; gap: 2px; } }
   #helpLink { font-size: 14px; padding: 6px 14px; }
   /* ヘルプ */
   .ovl { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(10,14,20,.75); padding: 16px; }
@@ -166,7 +166,8 @@
   #offlineSw[aria-checked="true"] { background: #4fb85a; }
   #offlineSw[aria-checked="true"]::after { left: 23px; }
   #offlineSw:focus-visible { outline: 3px solid #e8edf4; outline-offset: 2px; }
-  #title h1 { font-family: Yodaka, system-ui, sans-serif; font-size: 48px; letter-spacing: .04em; }
+  #title h1 { font-family: Yodaka, system-ui, sans-serif; font-size: 64px; line-height: 1; letter-spacing: .04em; text-align: center; margin-bottom: 0; }
+  #title h1 small { display: block; font-size: 32px; letter-spacing: .06em; margin-bottom: 6px; opacity: .85; }
   #modes { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
   .mode {
     font: inherit; color: #e8edf4; background: #2b3444; border: 2px solid transparent; border-radius: 12px;
@@ -212,7 +213,7 @@
 </div>
 <div id="title" hidden>
   <button id="appsBtn" type="button" aria-label="App list"><canvas id="appsIcon" width="16" height="16"></canvas></button>
-  <h1>TanbonoTa</h1>
+  <h1><small>Maison de</small> Tetra</h1>
   <div id="modes"></div>
   <button id="helpLink" class="hb">HOW TO PLAY</button>
   <button id="copyBtn" type="button" aria-haspopup="dialog">© 2026 daisuqe. All rights reserved.</button>
@@ -255,10 +256,20 @@
 <script>
 'use strict';
 
+// 前の名前（TanbonoTa）の保存を、新しい名前（maisondetetra.〜）へ移す。新しい方がまだないときだけ。2026-12-19 に改名
+try {
+  for (const k of Object.keys(localStorage)) {
+    if (!k.startsWith('tanbonota')) continue;
+    const nk = 'maisondetetra' + k.slice('tanbonota'.length);
+    if (localStorage.getItem(nk) === null) localStorage.setItem(nk, localStorage.getItem(k));
+    localStorage.removeItem(k);
+  }
+} catch (e) {}
+
 // ======================================================================
 // 音（DIGRI と同じ仕組み・同じ音。Web Audio の矩形波）
 // ======================================================================
-const MUTE = 'tanbonota_mute_v1';
+const MUTE = 'maisondetetra_mute_v1';
 let MASTER = null, lastCT = -1, lastWall = 0, audioStale = false, AC = null, muted = localStorage.getItem(MUTE) === '1';
 function ac() {
   if (!AC) {
@@ -356,7 +367,7 @@ const SE = {
   gameover() { [392, 330, 262, 196].forEach((f, i) => tone(f, .32, 'triangle', .16, i * .24)); tone(98, .9, 'sawtooth', .08, .96, 60); },
   click() { tone(900, .035, 'square', .05); },
   start() { [392, 523, 659, 784].forEach((f, i) => tone(f, .12, 'square', .08, i * .07)); },
-  // ここから TanbonoTa で足した音（同じ矩形波）
+  // ここから Maison de Tetra で足した音（同じ矩形波）
   place() { tone(330, .05, 'square', .06); tone(660, .04, 'square', .03, .02); },
   rise() { tone(523, .25, 'square', .05, 0, 1046); tone(784, .25, 'square', .03, .05, 1568); },   // エリアから光が立ちのぼる
   spawn() { tone(150, .22, 'square', .08, 0, 420); tone(110, .18, 'square', .05, .1, 60); },      // モンスターが出た
@@ -444,11 +455,11 @@ const CHARGE = .5;        // 閃光が最後まで届いてから爆発するま
 // キー：4 は前からのまま（保存や BEST の名前に使っている）。3×3×4 は盤の1辺から 6
 const MODES = {
 // BEST は倒した数（2026-12-19 から）。前の「消した数」の BEST は best2 / best3 に残っている
-  6: { AS: 3, AN: 2, hpK: 1, atkStep: 3, bossHpMul: 2, bestKey: 'tanbonota.kills6' },       // 3×3 のエリアが 2×2 個（6×6）
-  4: { AS: 4, AN: 2, hpK: .6, atkStep: 4, bossHpMul: 1.5, bestKey: 'tanbonota.kills4' },     // 4×4 のエリアが 2×2 個（8×8）
+  6: { AS: 3, AN: 2, hpK: 1, atkStep: 3, bossHpMul: 2, bestKey: 'maisondetetra.kills6' },       // 3×3 のエリアが 2×2 個（6×6）
+  4: { AS: 4, AN: 2, hpK: .6, atkStep: 4, bossHpMul: 1.5, bestKey: 'maisondetetra.kills4' },     // 4×4 のエリアが 2×2 個（8×8）
 };
-// 3×3×9（9×9、キー 3）は 2026-12-19 に廃止。前に選んでいた人は 3×3×4 になる（保存 tanbonota.save.3 は残るが使わない）
-let mode = +(localStorage.getItem('tanbonota.mode') || 6);
+// 3×3×9（9×9、キー 3）は 2026-12-19 に廃止。前に選んでいた人は 3×3×4 になる（保存 maisondetetra.save.3 は残るが使わない）
+let mode = +(localStorage.getItem('maisondetetra.mode') || 6);
 if (!MODES[mode]) mode = 6;
 let AS = 4, AN = 2, N = 8, NA = 4;
 let grid, pieces, score, player, gameEnded = true, busy = false, best = 0, killsToBoss = 0, bossCount = 0, clears = 0, floorNo = 1, floorUp = false, pendingMenu = false;
@@ -1500,7 +1511,7 @@ function gameOver() {
 // ======================================================================
 // 途中経過の保存（1手ごと・入れ替えごと・回転ごと）。形ごとに1つ
 // ======================================================================
-const SAVE_KEY = m => 'tanbonota.save.' + m;
+const SAVE_KEY = m => 'maisondetetra.save.' + m;
 const hasSave = m => !!localStorage.getItem(SAVE_KEY(m));
 function clearSave(m) { localStorage.removeItem(SAVE_KEY(m)); }
 function save() {
@@ -1516,7 +1527,7 @@ function save() {
   } catch (e) {}
 }
 function setMode(m) {
-  mode = m; localStorage.setItem('tanbonota.mode', mode);
+  mode = m; localStorage.setItem('maisondetetra.mode', mode);
   ({ AS, AN } = MODES[mode]); N = AS * AN; NA = AN * AN;
   best = +(localStorage.getItem(MODES[mode].bestKey) || 0);
   buildBoard(); buildPlacements();
@@ -1827,12 +1838,12 @@ document.addEventListener('keydown', e => {
 
 // License（トップの著作権の表示から）。文は LICENSE ファイルと同じ
 const LICENSE_TEXT = `Copyright (c) 2026 daisuqe. All rights reserved.
-This game ("TanbonoTa"), including its source code, graphics, music data, and
+This game ("Maison de Tetra"), including its source code, graphics, music data, and
 text, is the property of the copyright holder. No license is granted to copy,
 modify, distribute, sublicense, sell, or publish any part of it, in source or
 compiled form, without prior written permission from the copyright holder.
 You may play the game as published at its official page.
-本ゲーム「TanbonoTa」(ソースコード、画像、音楽データ、文章を含む)の著作権は、
+本ゲーム「Maison de Tetra」(ソースコード、画像、音楽データ、文章を含む)の著作権は、
 daisuqe が保有します。著作権者の事前の書面による許可なく、全部または一部を、
 複製、改変、再配布、転載、販売、公開することを禁じます。
 公式に公開されているページで、遊ぶことは自由です。
@@ -1870,7 +1881,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('helpPa
 
 // オフラインモード：オンにすると sw.js がゲームのファイルを端末に保存し、電波がなくても遊べる。
 // デフォルトはオフ。オフにするとこのゲームの登録だけ解除し、保存したファイルも消す（同じサイトのほかのゲームはそのまま）
-const OFFLINE_KEY = 'tanbonota.offline';
+const OFFLINE_KEY = 'maisondetetra.offline';
 const swOK = 'serviceWorker' in navigator && /^https?:$/.test(location.protocol);
 const offlineOn = () => { try { return localStorage.getItem(OFFLINE_KEY) === '1'; } catch (e) { return false; } };
 function applyOffline(on) {
@@ -1878,7 +1889,7 @@ function applyOffline(on) {
   if (on) { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {}); return; }
   const scope = new URL('./', location.href).href;
   navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => { if (r.scope === scope) r.unregister(); })).catch(() => {});
-  if (window.caches) caches.keys().then(ks => ks.filter(k => k.startsWith('tanbonota-')).forEach(k => caches.delete(k))).catch(() => {});
+  if (window.caches) caches.keys().then(ks => ks.filter(k => k.startsWith('maisondetetra-') || k.startsWith('tanbonota-')).forEach(k => caches.delete(k))).catch(() => {});
 }
 {
   const sw = $('offlineSw');

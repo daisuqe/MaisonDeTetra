@@ -1,9 +1,9 @@
-// TanbonoTa オフライン対応（Service Worker）。ヘルプのオフラインモードをオンにしたときだけ登録される
+// Maison de Tetra オフライン対応（Service Worker）。ヘルプのオフラインモードをオンにしたときだけ登録される
 // ・最初に、ゲームに要るファイルを端末に保存する
 // ・読み込みは「ネット優先」：つながれば毎回最新を取って保存し直し、取れないときだけ保存した版を返す
 // ・?v= などが付いていても保存した版を見つけられるようにする（ignoreSearch）
 // ・ほかのサイトへの通信は扱わない
-const CACHE = 'tanbonota-v1';
+const CACHE = 'maisondetetra-v1';
 const FILES = ['./', 'index.html', 'yodaka.woff'];
 
 self.addEventListener('install', e => {
@@ -11,9 +11,9 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  // 名前の違う古い保存は消す（このゲームのものだけ）
+  // 名前の違う古い保存は消す（このゲームのものだけ。前の名前 tanbonota- のものも）
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k.startsWith('tanbonota-') && k !== CACHE).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => (k.startsWith('maisondetetra-') || k.startsWith('tanbonota-')) && k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
