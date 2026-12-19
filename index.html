@@ -6,6 +6,7 @@
   Unauthorized copying, modification, redistribution, or reposting is prohibited.
   詳しくは LICENSE を見てください。 / See LICENSE for details.
 -->
+<!-- ゲーム中の背景：class="light" を付けると背景が白になる（試したもの。今は暗い背景） -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
@@ -14,11 +15,13 @@
 <meta name="author" content="daisuqe">
 <meta name="copyright" content="Copyright (c) 2026 daisuqe. All rights reserved.">
 <style>
-  @font-face { font-family: Yodaka; src: url(yodaka.woff?v=3) format("woff"); font-display: swap; }
+  /* 英字と数字の書体：EB Garamond Bold（SIL OFL 1.1、OFL.txt）。太字（700）の英数字と記号だけを取り出したもの。数字は元から高さのそろった等幅の形。
+     太さは1つだけ（どの太さを指定してもこのファイル）。日本語やヘルプの文は端末のふつうの書体 */
+  @font-face { font-family: EBG; src: url(ebgaramond.woff2?v=1) format("woff2"); font-weight: 400 900; font-display: swap; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     height: 100%; overflow: hidden;
-    background: #1d2430; color: #e8edf4;
+    background: #0f1217; color: #e8edf4;   /* ゲーム画面の背景は暗く（2026-12-19 ユーザー指定） */
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
     touch-action: none; user-select: none; -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
@@ -29,26 +32,26 @@
   }
   header { display: flex; flex-direction: column; gap: 8px; }
   .row1 { display: flex; align-items: flex-end; gap: 12px; }
-  #score { font-family: Yodaka, system-ui, sans-serif; font-size: 36px; font-weight: 700; line-height: 1; flex: 1 1 0; min-width: 0; }
-  #floor { font-family: Yodaka, system-ui, sans-serif; font-size: 29px; line-height: 1; white-space: nowrap; color: #f0c84a; }
+  #score { font-family: EBG, Georgia, "Times New Roman", serif; font-size: 36px; font-weight: 700; line-height: 1; flex: 1 1 0; min-width: 0; }
+  #floor { font-family: EBG, Georgia, "Times New Roman", serif; font-size: 29px; line-height: 1; white-space: nowrap; color: #f0c84a; }
   /* 階が上がる演出（DIGRI の逆向き）：今の階が止まる → 今の階は下へ、次の階が上から現れて中央に止まる → 全体が消える */
   #floorFx { position: fixed; inset: 0; z-index: 15; display: none; align-items: center; justify-content: center; pointer-events: none; background: rgba(0,0,0,.94); }
   #floorFx.on { display: flex; animation: fbg 4.6s forwards; }
   @keyframes fbg { 0% { opacity: 0; } 9%, 90% { opacity: 1; } 100% { opacity: 0; } }
-  #floorFx span { position: absolute; white-space: nowrap; font-family: Yodaka, system-ui, sans-serif; font-size: 50px; color: #fff; letter-spacing: .06em; }
+  #floorFx span { position: absolute; white-space: nowrap; font-family: EBG, Georgia, "Times New Roman", serif; font-size: min(84px, 13vw); font-weight: 700; color: #fff; letter-spacing: .04em; }   /* 大きく（2026-12-19） */
   #floorFx.on .fa { animation: fla 4.6s ease-in-out forwards; }
   #floorFx.on .fb { animation: flb 4.6s ease-in-out forwards; }
-  @media (max-width: 520px) { #floorFx span { font-size: 36px; } }   /* Yodaka は 1ドット=0.14em：50px で 7px、36px で約 5px */
-  @keyframes fla { 0%, 35% { transform: translateY(0); } 58%, 100% { transform: translateY(65vh); } }
-  @keyframes flb { 0%, 35% { transform: translateY(-65vh); } 58%, 100% { transform: translateY(0); } }
+  /* 動きは少しだけ：今の階は少し下へずれながら消え、次の階は少し上から降りてきて中央に止まる */
+  @keyframes fla { 0%, 35% { transform: translateY(0); opacity: 1; } 55%, 100% { transform: translateY(1.1em); opacity: 0; } }
+  @keyframes flb { 0%, 38% { transform: translateY(-1.1em); opacity: 0; } 60%, 100% { transform: translateY(0); opacity: 1; } }
   .hb {
     font: inherit; font-size: 12px; white-space: nowrap; padding: 3px 8px; border-radius: 6px; cursor: pointer;
     background: transparent; color: #e8edf4; border: 1px solid rgba(232,237,244,.35); opacity: .75;
   }
-  .row2 { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 32px; font-family: Yodaka, system-ui, sans-serif; }
+  .row2 { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 32px; font-family: EBG, Georgia, "Times New Roman", serif; }
   .hpbar { position: relative; flex: 1; min-width: 120px; height: 40px; border-radius: 8px; background: #2b3444; overflow: hidden; }
   .hpbar i { position: absolute; left: 0; top: 0; bottom: 0; background: #4fb85a; transition: width .25s, background .25s; }
-  .hpbar span { position: relative; display: block; text-align: center; line-height: 40px; font-size: 22px; white-space: nowrap; text-shadow: 0 1px 3px #000; }
+  .hpbar span { position: relative; display: block; text-align: center; line-height: 40px; font-size: 30px; white-space: nowrap; text-shadow: 0 1px 3px #000; }   /* HP の数字は大きく（2026-12-19 ユーザー指定） */
   .stat { white-space: nowrap; line-height: 1; }
   .stat small { font-size: 16px; opacity: .75; margin-right: 3px; }
   #atk { color: #ffb35c; }
@@ -60,8 +63,8 @@
 
   #board { position: relative; cursor: grab; }
   .cell, .fx { position: absolute; border-radius: 4px; }
-  .cell { background: #2b3444; }
-  .cell.alt { background: #323d50; }
+  .cell { background: #3f3631; }   /* 盤の2色：赤寄りのベージュ（#e6cfc2 / #f0dfd5）の色相のまま、明るさ 22% / 28%、彩度 3 割にした灰色がかった茶（2026-12-19 ユーザー指定） */
+  .cell.alt { background: #50443c; }
   .cell.moving { z-index: 4; box-shadow: 0 4px 10px rgba(0,0,0,.35); }
   .cell.snap { transition: transform .15s ease-out; }
   .cell.ghost { opacity: .45; }
@@ -110,7 +113,7 @@
     background: rgba(15, 20, 28, .82);
   }
   #over[hidden] { display: none; }
-  #over .t, #over .n, #over .l { font-family: Yodaka, system-ui, sans-serif; }
+  #over .t, #over .n, #over .l { font-family: EBG, Georgia, "Times New Roman", serif; }
   #over .sc { display: flex; flex-direction: column; align-items: center; gap: 6px; }
   #over .l { font-size: 16px; letter-spacing: .1em; opacity: .6; }
   #over .t { font-size: 22px; letter-spacing: .1em; opacity: .8; }
@@ -122,13 +125,24 @@
   #over button.sub { background: transparent; color: #e8edf4; border: 1px solid rgba(232,237,244,.4); font-size: 15px; padding: 7px 24px; }
   #title {
     position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column;
-    align-items: center; justify-content: flex-start; gap: 28px; background: #1d2430;
+    align-items: center; justify-content: flex-start; gap: 16px; color: #111;
+    /* タイトル画（白地の線画、471×836 で縦/横 = 1.775）。
+       画面の縦横比が合わないときは、地面側（下）を 20% まで削って絵を大きく出す（ユーザー指定）。
+       --tw：絵の幅＝画面の幅。ただし下を 20% 削っても縦に入らないときは、削った高さ（0.8×1.775＝1.42）が画面の高さになる幅
+       --ty：絵の上端。縦に余るときは上下の真ん中、はみ出すときは上にそろえて下を削る */
+    --vh: 100vh; --tw: min(100vw, var(--vh) / 1.42); --ty: max(0px, (var(--vh) - var(--tw) * 1.775) / 2);
+    background: #fff url(title.png) no-repeat;
+    background-size: var(--tw) auto; background-position: center var(--ty);
     padding: 16px 12px 6px; overflow-y: auto; touch-action: pan-y;
   }
+  @supports (height: 100dvh) { #title { --vh: 100dvh; } }   /* スマホのアドレスバーの分を除いた高さ */
+  @media (orientation: landscape) { #title { background-position: left var(--ty); } }   /* 横向きは絵を左に寄せて、真ん中のボタンと重ならないように */
   #title[hidden] { display: none; }
-  #title > h1 { margin-top: auto; }   /* 中身は真ん中、著作権は一番下（入らなければスクロール） */
-  @media (max-height: 480px) { #title { gap: 10px; padding-top: 10px; } #title h1 { font-size: 40px; } #title h1 small { font-size: 20px; margin-bottom: 4px; } .mode.ask .pic { width: 64px; height: 64px; gap: 2px; } }
-  #helpLink { font-size: 14px; padding: 6px 14px; }
+  #title > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #title > #modes { margin-top: auto; }
+  @media (max-height: 480px) { #title { gap: 10px; padding-top: 10px; } .mode.ask .pic { width: 64px; height: 64px; gap: 2px; } }
+  #helpLink, #rankLink { font-size: 14px; padding: 6px 14px; color: #111; background: rgba(255,255,255,.9); border-color: rgba(0,0,0,.4); opacity: 1; width: 150px; box-sizing: border-box; }   /* 2つの幅はそろえる */
+  #title > #rankLink + #helpLink { margin-top: -6px; }   /* RANKING と HOW TO PLAY は近づけて1組に見せる */
   /* ヘルプ */
   .ovl { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(10,14,20,.75); padding: 16px; }
   .ovl[hidden] { display: none; }
@@ -138,11 +152,11 @@
   #licPage .hbox { max-width: 640px; }
   #licText { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12px/1.6 ui-monospace, Consolas, "Yu Gothic UI", monospace; opacity: .9; }
   #licClose { align-self: center; font-size: 14px; padding: 6px 18px; }
-  /* アプリ一覧へのボタン（トップの右上）。ユーザー指定で 32px、UI の文字色、角から隙間を空ける */
-  #appsBtn { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right));
-    width: 32px; height: 32px; padding: 0; margin: 0; background: none; border: none; cursor: pointer; opacity: .7; }
-  #appsBtn:hover { opacity: 1; }
-  #appsBtn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 4px; }
+  /* アプリ一覧へのボタン（トップの右下、薄め）。ユーザー指定で 32px、UI の文字色、角から隙間を空ける */
+  #appsBtn { position: absolute; bottom: max(10px, env(safe-area-inset-bottom)); right: max(14px, env(safe-area-inset-right));
+    width: 32px; height: 32px; padding: 0; margin: 0; background: none; border: none; cursor: pointer; opacity: .3; }
+  #appsBtn:hover, #appsBtn:focus-visible { opacity: .8; }
+  #appsBtn:focus-visible { outline: 2px solid #111; outline-offset: 3px; border-radius: 4px; }
   #appsBtn canvas { display: block; width: 32px; height: 32px; image-rendering: pixelated; }
   #appsDlg { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.5); padding: 16px; }
   #appsDlg[hidden] { display: none; }
@@ -153,39 +167,95 @@
   #appsDlg .ab { box-sizing: border-box; width: 110px; height: 36px; font-size: 15px; opacity: 1; }
   #appsDlg .ab:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   /* 著作権：トップの一番下に小さく薄く。押すと License */
-  #copyBtn { margin-top: auto; flex: none; font: inherit; font-size: 11px; color: #e8edf4; opacity: .45; background: none; border: none; padding: 6px 8px; cursor: pointer; }
-  #copyBtn:hover, #copyBtn:focus-visible { opacity: .8; }
-  #copyBtn:focus-visible { outline: 2px solid #e8edf4; outline-offset: 2px; border-radius: 4px; }
+  #copyBtn { flex: none; font: inherit; font-size: 11px; color: rgba(0,0,0,.6); background: rgba(255,255,255,.85); border-radius: 4px; border: none; padding: 6px 8px; cursor: pointer; }
+  #copyBtn:hover, #copyBtn:focus-visible { color: #111; }
+  #copyBtn:focus-visible { outline: 2px solid #111; outline-offset: 2px; border-radius: 4px; }
   #helpPage ul { margin: 0; padding-left: 1.2em; font-size: 14px; line-height: 1.6; display: flex; flex-direction: column; gap: 4px; }
   #helpClose { align-self: center; font-size: 14px; padding: 6px 18px; }
+  /* ランキング画面 */
+  #rankPage .hbox { max-width: 420px; gap: 12px; overflow: hidden; }   /* 動くのは表だけ。登録ボタンと CLOSE はいつも見える */
+  #rankPage h2 { text-align: center; font-family: EBG, Georgia, serif; font-size: 26px; letter-spacing: .08em; }
+  #rankTabs { display: flex; gap: 8px; justify-content: center; }
+  .rtab { font: inherit; font-size: 15px; font-weight: 700; padding: 6px 14px; border-radius: 8px; cursor: pointer; background: transparent; color: #e8edf4; border: 1px solid rgba(232,237,244,.3); opacity: .6; }
+  .rtab[aria-selected="true"] { opacity: 1; background: #3d4a60; border-color: rgba(232,237,244,.7); }
+  #rankEntry { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px; border-radius: 10px; background: rgba(240,200,74,.1); border: 1px solid rgba(240,200,74,.45); }
+  #rankReg { font: inherit; font-size: 18px; font-weight: 700; padding: 11px 20px; width: 100%; max-width: 280px; border: none; border-radius: 10px; cursor: pointer; background: #f0c84a; color: #1d2430; box-shadow: 0 2px 0 #a8861f; }
+  #rankReg:disabled { background: #5a6070; color: #aab; box-shadow: none; cursor: default; }
+  #rankReg:focus-visible, .rtab:focus-visible, #rankForm button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #rankMine { font-size: 13px; opacity: .85; text-align: center; }
+  #rankMine b { font-family: EBG, Georgia, serif; font-size: 18px; margin-left: 2px; }
+  #rankForm { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 280px; }
+  #rankForm[hidden] { display: none; }
+  #rankForm label { font-size: 13px; opacity: .85; }
+  #rankNameRow { display: flex; align-items: center; gap: 8px; }
+  #rankName { flex: 1; min-width: 0; font-size: 18px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(232,237,244,.5); background: #141a23; color: #fff; user-select: text; -webkit-user-select: text; }
+  #rankCount { font-size: 13px; opacity: .7; min-width: 30px; text-align: right; }
+  #rankCount.over { color: #ff7a7a; opacity: 1; }
+  #rankNote { font-size: 13px; opacity: .85; }
+  #rankErr { font-size: 13px; color: #ff8a8a; min-height: 1em; }
+  #rankErr:empty { display: none; }
+  .rbtns { display: flex; gap: 10px; }
+  .rbtns button { flex: 1; font: inherit; font-size: 15px; font-weight: 700; padding: 8px 0; border-radius: 8px; cursor: pointer; }
+  #rankSend { background: #f0c84a; color: #1d2430; border: none; }
+  #rankSend:disabled { opacity: .5; cursor: default; }
+  #rankCancel { background: transparent; color: #e8edf4; border: 1px solid rgba(232,237,244,.4); font-weight: 400; }
+  #rankMsg { font-size: 14px; text-align: center; }
+  #rankMsg:empty { display: none; }
+  #rankMsg.ok { color: #9be39f; }
+  #rankMsg.err { color: #ff8a8a; }
+  #rankList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 90px; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
+  #rankList li { flex: none; }
+  #rankList li { display: flex; align-items: baseline; gap: 10px; padding: 5px 8px; border-bottom: 1px solid rgba(255,255,255,.07); }
+  #rankList li.me { background: rgba(240,200,74,.16); border-radius: 6px; }
+  #rankList .rk { width: 2.6em; text-align: right; font-family: EBG, Georgia, serif; font-weight: 700; font-size: 17px; opacity: .75; }
+  #rankList li:nth-child(1) .rk { color: #f0c84a; opacity: 1; }
+  #rankList li:nth-child(2) .rk { color: #d6dbe4; opacity: 1; }
+  #rankList li:nth-child(3) .rk { color: #d79a63; opacity: 1; }
+  #rankList .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+  #rankList .sc { font-family: EBG, Georgia, serif; font-weight: 700; font-size: 19px; }
+  #rankList .info { justify-content: center; opacity: .7; font-size: 14px; border: none; }
+  #rankClose { align-self: center; font-size: 14px; padding: 6px 18px; }
   /* オフラインモードのスライドスイッチ（ヘルプの一番下）。オンで緑 */
   #offlineRow { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 14px; }
   #offlineRow[hidden] { display: none; }
+  /* 言語の切り替え（ヘルプの一番下） */
+  #langRow { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.1); }
+  #langLabel { opacity: .7; }
+  #langBtns { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  #langBtns button { font: inherit; font-size: 14px; padding: 5px 12px; border-radius: 7px; cursor: pointer; background: transparent; color: #e8edf4; border: 1px solid rgba(232,237,244,.3); opacity: .7; }
+  #langBtns button[aria-pressed="true"] { opacity: 1; background: #3d4a60; border-color: rgba(232,237,244,.8); font-weight: 700; }
+  #langBtns button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   #offlineSw { position: relative; flex: none; width: 44px; height: 24px; padding: 0; border: none; border-radius: 12px; background: #6b7484; cursor: pointer; transition: background .15s; }
   #offlineSw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
   #offlineSw[aria-checked="true"] { background: #4fb85a; }
   #offlineSw[aria-checked="true"]::after { left: 23px; }
   #offlineSw:focus-visible { outline: 3px solid #e8edf4; outline-offset: 2px; }
-  #title h1 { font-family: Yodaka, system-ui, sans-serif; font-size: 64px; line-height: 1; letter-spacing: .04em; text-align: center; margin-bottom: 0; }
-  #title h1 small { display: block; font-size: 32px; letter-spacing: .06em; margin-bottom: 6px; opacity: .85; }
   #modes { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
   .mode {
-    font: inherit; color: #e8edf4; background: #2b3444; border: 2px solid transparent; border-radius: 12px;
+    font: inherit; color: #111; background: rgba(255,255,255,.9); border: 2px solid rgba(0,0,0,.2); border-radius: 12px;
     padding: 12px 8px; display: flex; flex-direction: column; align-items: center; gap: 10px; cursor: pointer; width: 104px;
   }
-  .mode.sel { border-color: rgba(232,237,244,.5); }
+  .mode.sel { border-color: #111; }
   .mode .pic { display: grid; gap: 4px; width: 80px; height: 80px; }
   .mode .ar { display: grid; gap: 2px; }
-  .mode .ar i { background: #3d4a60; border-radius: 2px; }
-  .mode .ar.alt i { background: #4a5873; }
+  .mode .ar i { background: #cfcfcf; border-radius: 2px; }
+  .mode .ar.alt i { background: #a8a8a8; }
   .mode .lb { font-size: 20px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .mode .lb small { font-size: 12px; font-weight: 400; opacity: .6; }
   .mode .choice { display: none; flex-direction: column; gap: 8px; width: 100%; }
   .mode.ask .choice { display: flex; }
   .mode.ask .lb small { display: none; }
-  .mode .cb { display: block; padding: 8px 0; border-radius: 8px; background: #e8edf4; color: #1d2430; font-weight: 700; font-size: 16px; }
+  .mode .cb { display: block; padding: 8px 0; border-radius: 8px; background: #111; color: #fff; font-weight: 700; font-size: 16px; }
   .mode .cb small { display: block; font-size: 11px; font-weight: 400; opacity: .7; margin-top: 2px; }
-  .mode .cb.sub { background: transparent; color: #e8edf4; border: 1px solid rgba(232,237,244,.4); font-weight: 400; font-size: 14px; }
+  .mode .cb.sub { background: transparent; color: #111; border: 1px solid rgba(0,0,0,.4); font-weight: 400; font-size: 14px; }
+  /* ===== 明るい背景（html.light）：背景は白、マスと HP バーは暗め。光の演出はマスの上で見えるように ===== */
+  html.light, html.light body { background: #fff; color: #111; }
+  html.light #floor { color: #a87a12; }
+  html.light #atk { color: #c8640e; }
+  html.light #def { color: #2a62c4; }
+  html.light .hb { color: #111; border-color: rgba(0,0,0,.35); }
+  html.light .slot.dead .piece { opacity: .25; }
+  html.light .hpbar span { color: #e8edf4; }   /* HP の文字は暗いバーの上なので明るいまま */
 </style>
 </head>
 <body>
@@ -193,7 +263,7 @@
   <header id="head">
     <div class="row1"><div id="score">0</div><div id="floor">1F</div><button id="se" class="hb">SE ON</button><button id="menu" class="hb">MENU</button></div>
     <div class="row2">
-      <div class="hpbar" id="hpbar"><i id="hpfill"></i><span id="hptext">20/20</span></div>
+      <div class="hpbar" id="hpbar"><i id="hpfill"></i><span id="hptext">20 / 20</span></div>
       <div class="stat" id="atk"><small>ATK</small><b id="atkv">1</b></div>
       <div class="stat" id="def"><small>DEF</small><b id="defv">0</b></div>
     </div>
@@ -213,8 +283,9 @@
 </div>
 <div id="title" hidden>
   <button id="appsBtn" type="button" aria-label="App list"><canvas id="appsIcon" width="16" height="16"></canvas></button>
-  <h1><small>Maison de</small> Tetra</h1>
+  <h1>Maison de Tetra</h1>
   <div id="modes"></div>
+  <button id="rankLink" class="hb">RANKING</button>
   <button id="helpLink" class="hb">HOW TO PLAY</button>
   <button id="copyBtn" type="button" aria-haspopup="dialog">© 2026 daisuqe. All rights reserved.</button>
 </div>
@@ -233,24 +304,31 @@
 </div>
 <div id="helpPage" class="ovl" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
   <div class="hbox">
-    <h2 id="helpTitle">遊び方</h2>
-    <ul>
-      <li>下の3つのミノをドラッグして盤に置きます。タップすると右に回ります。</li>
-      <li>エリアが全部埋まるか、盤の端から端まで縦か横に1列並ぶと消えます。</li>
-      <li>エリアをフリックすると、となりのエリアと入れ替わります。</li>
-      <li>モンスターをふくめて消すとダメージ。ラインは1本につき ATK、エリアは ATK×2。</li>
-      <li>1手でまとめて消すとダメージが倍に。消えたライン＋エリアの数だけ倍（3ラインなら3倍、1エリア＋1ラインなら2倍）。</li>
-      <li>縦のラインで ATK+1、横のラインで DEF+1、エリアで体力の最大+1と全回復。</li>
-      <li>残ったモンスターは毎手、攻撃力−DEF のダメージを与えてきます。</li>
-      <li>得点は倒した敵の数。ふつうの敵は1点、ボスは10点。</li>
-      <li>モンスターを8体倒すと、2×2 の大きさのボスが出てきます。ボスがいる間は毎手 DEF が1減ります。</li>
-      <li>ボスを倒すと階が上がります。1ST FLOOR からスタート。</li>
-      <li>体力が0になるか、どこにも置けなくなるとゲームオーバー。</li>
-      <li>途中経過は自動で保存されます。トップで選ぶと CONTINUE で続きから遊べます。</li>
-      <li>下のオフラインモードスイッチをオンにすると電波の届かない場所でも遊べます</li>
-    </ul>
-    <div id="offlineRow" hidden><span id="offlineLabel">オフラインモード：</span><button id="offlineSw" role="switch" aria-checked="false" aria-labelledby="offlineLabel"></button></div>
+    <h2 id="helpTitle"></h2>
+    <ul id="helpList"></ul>
+    <div id="offlineRow" hidden><span id="offlineLabel"></span><button id="offlineSw" role="switch" aria-checked="false" aria-labelledby="offlineLabel"></button></div>
+    <div id="langRow"><span id="langLabel"></span><div id="langBtns"><button data-l="ja" lang="ja">日本語</button><button data-l="en" lang="en">English</button><button data-l="ko" lang="ko">한국어</button><button data-l="zh" lang="zh">中文</button></div></div>
     <button id="helpClose" class="hb">CLOSE</button>
+  </div>
+</div>
+<div id="rankPage" class="ovl" hidden role="dialog" aria-modal="true" aria-labelledby="rankTitle">
+  <div class="hbox">
+    <h2 id="rankTitle">RANKING</h2>
+    <div id="rankTabs" role="tablist"><button class="rtab" role="tab" data-m="6">3×3 × 4</button><button class="rtab" role="tab" data-m="4">4×4 × 4</button></div>
+    <div id="rankEntry">
+      <button id="rankReg" type="button"></button>
+      <div id="rankMine"></div>
+      <form id="rankForm" hidden autocomplete="off">
+        <div id="rankNote"></div>
+        <label for="rankName" id="rankLabel"></label>
+        <div id="rankNameRow"><input id="rankName" type="text" enterkeyhint="done" spellcheck="false"><span id="rankCount"></span></div>
+        <div id="rankErr" role="alert"></div>
+        <div class="rbtns"><button id="rankSend" type="submit"></button><button id="rankCancel" type="button"></button></div>
+      </form>
+    </div>
+    <div id="rankMsg" role="status"></div>
+    <ol id="rankList"></ol>
+    <button id="rankClose" class="hb">CLOSE</button>
   </div>
 </div>
 <script>
@@ -263,6 +341,15 @@ try {
     const nk = 'maisondetetra' + k.slice('tanbonota'.length);
     if (localStorage.getItem(nk) === null) localStorage.setItem(nk, localStorage.getItem(k));
     localStorage.removeItem(k);
+  }
+} catch (e) {}
+// 調整中の古いスコア（BEST）を一度だけ消す（2026-12-19 ユーザー指定）。途中の保存は消さない。
+// また消したいときは SCORE_VER を 1 つ上げる
+const SCORE_VER = '1';
+try {
+  if (localStorage.getItem('maisondetetra.scoreVer') !== SCORE_VER) {
+    for (const k of ['best2', 'best3', 'kills4', 'kills6']) localStorage.removeItem('maisondetetra.' + k);
+    localStorage.setItem('maisondetetra.scoreVer', SCORE_VER);
   }
 } catch (e) {}
 
@@ -390,7 +477,7 @@ const SHAPES = {
   J: [[0,0],[1,0],[1,1],[1,2]],
   L: [[0,2],[1,0],[1,1],[1,2]],
 };
-const COLORS = { I:'#4dd0e1', O:'#ffd54f', T:'#ba68c8', S:'#81c784', Z:'#e57373', J:'#64b5f6', L:'#ffb74d' };
+const COLORS = { I:'#00a5bb', O:'#f2b600', T:'#8e24aa', S:'#3a9a3f', Z:'#e03530', J:'#1e7fdc', L:'#f57f00' };   // 明るいマスの上で目立つように濃いめ（2026-12-19）
 const TYPES = Object.keys(SHAPES);
 
 function norm(cells) {
@@ -454,7 +541,7 @@ const CHARGE = .5;        // 閃光が最後まで届いてから爆発するま
 // 盤の形：AS = エリア1辺のマス数、AN = エリアが1辺に何個並ぶか、N = 盤1辺のマス数
 // キー：4 は前からのまま（保存や BEST の名前に使っている）。3×3×4 は盤の1辺から 6
 const MODES = {
-// BEST は倒した数（2026-12-19 から）。前の「消した数」の BEST は best2 / best3 に残っている
+// BEST は倒した数（2026-12-19 から）。前の「消した数」の BEST（best2 / best3）は起動時に消す
   6: { AS: 3, AN: 2, hpK: 1, atkStep: 3, bossHpMul: 2, bestKey: 'maisondetetra.kills6' },       // 3×3 のエリアが 2×2 個（6×6）
   4: { AS: 4, AN: 2, hpK: .6, atkStep: 4, bossHpMul: 1.5, bestKey: 'maisondetetra.kills4' },     // 4×4 のエリアが 2×2 個（8×8）
 };
@@ -690,9 +777,9 @@ function drawEnemy(g, t, cxp, cyp, s, doomed, noNum) {
   // 数字：左下に攻撃力（橙）、右下に体力（緑）。ボスでも数字は1マスの大きさの1.5倍まで
   const ns = t.boss ? s * .75 : s;
   const num = (v, x, align, col) => {
-    const txt = String(v), maxW = t.boss ? ns * .6 : s * .42; let fs = ns * .39;   // ふつうは DIGRI と同じ
-    g.font = `bold ${fs}px Yodaka,system-ui,sans-serif`; const w = g.measureText(txt).width;
-    if (w > maxW) { fs *= maxW / w; g.font = `bold ${fs}px Yodaka,system-ui,sans-serif`; }
+    const txt = String(v), maxW = t.boss ? ns * .6 : s * .42; let fs = ns * .47;   // EB Garamond は字が小さく見えるので、前の書体のときの 1.2 倍
+    g.font = `bold ${fs}px EBG,Georgia,serif`; const w = g.measureText(txt).width;
+    if (w > maxW) { fs *= maxW / w; g.font = `bold ${fs}px EBG,Georgia,serif`; }
     g.textBaseline = 'bottom'; g.textAlign = align; g.lineWidth = 3; g.strokeStyle = '#000'; g.fillStyle = col;
     g.strokeText(txt, x, cyp + s * .47); g.fillText(txt, x, cyp + s * .47);
   };
@@ -784,7 +871,7 @@ function renderStats() {
   const fill = $('hpfill');
   fill.style.width = ratio * 100 + '%';
   fill.style.background = ratio > 0.5 ? '#4fb85a' : ratio > 0.25 ? '#d9b52f' : '#d9534f';
-  $('hptext').textContent = Math.max(0, p.hp) + '/' + p.maxHp;
+  $('hptext').textContent = Math.max(0, p.hp) + ' / ' + p.maxHp;   // / の左右に少し隙間
   $('atkv').textContent = p.atk;
   $('defv').textContent = p.def;
 }
@@ -891,8 +978,9 @@ function burst(d) {
 function addFloat(x, y, text, color, big, size) { floats.push({ x, y, text, color, life: 1, big, size }); }
 // 自分に起きたこと（HP -3、DEF -1、ATK +1 など）を盤の下に大きく出す。同時に出たものは下へ並べる
 const banners = [];
+const BANNER_T = 2.2, BANNER_FADE = .35;   // 大きな文字が出ている秒数と、最後に薄くなる秒数
 function addBanner(text, color) {
-  const slot = banners.filter(b => b.age < .9).length;
+  const slot = banners.filter(b => b.age < BANNER_T - BANNER_FADE).length;
   banners.push({ text, color, age: 0, slot });
 }
 // 光を当てている敵（DIGRI の glowCell）
@@ -1055,7 +1143,7 @@ function frame(now) {
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i]; f.life -= dt * .8; if (f.life <= 0) { floats.splice(i, 1); continue; }
     g.globalAlpha = Math.min(1, f.life * 1.5);
-    const fs = f.size ? f.size : f.big ? cs * .62 : cs * .45; g.font = `bold ${fs}px Yodaka,system-ui,sans-serif`;
+    const fs = f.size ? f.size : f.big ? cs * .62 : cs * .45; g.font = `bold ${fs}px EBG,Georgia,serif`;
     const Y = f.y - (1 - f.life) * cs * .8;
     g.lineWidth = 4; g.strokeStyle = '#000'; g.strokeText(f.text, f.x, Y); g.fillStyle = f.color; g.fillText(f.text, f.x, Y);
   }
@@ -1063,16 +1151,20 @@ function frame(now) {
   if (banners.length) {
     // 盤の下（ミノの並ぶ所）に出す：盤の上の演出を隠さない
     const br = trayEl.getBoundingClientRect(), fs = Math.max(34, cell * 1.05);
-    g.font = `bold ${fs}px Yodaka,system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.font = `bold ${fs}px EBG,Georgia,serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     for (let i = banners.length - 1; i >= 0; i--) {
       const b = banners[i]; b.age += dt;
-      const T = 1.25; if (b.age >= T) { banners.splice(i, 1); continue; }
-      const pop = b.age < .14 ? 1.6 - .6 * (b.age / .14) : 1;
-      const out = Math.max(0, (b.age - .85) / (T - .85));
-      const x = br.left + br.width / 2, y = br.top + fs * .7 + b.slot * fs * 1.1 - out * fs * .8;
+      // 見やすく：暗い帯の上に、太い黒の縁取りとにじまない文字。出たら少しだけ弾んでその場に止まり、最後に薄くなって消える（2026-12-19）
+      if (b.age >= BANNER_T) { banners.splice(i, 1); continue; }
+      const pop = b.age < .12 ? 1.25 - .25 * (b.age / .12) : 1;
+      const out = Math.max(0, (b.age - (BANNER_T - BANNER_FADE)) / BANNER_FADE);
+      const x = br.left + br.width / 2, y = br.top + fs * .7 + b.slot * fs * 1.15 - out * fs * .12;
       g.save(); g.globalAlpha = 1 - out; g.translate(x, y); g.scale(pop, pop);
-      g.lineWidth = fs * .16; g.strokeStyle = '#000'; g.strokeText(b.text, 0, 0);
-      g.shadowColor = b.color; g.shadowBlur = fs * .35; g.fillStyle = b.color; g.fillText(b.text, 0, 0);
+      const w = g.measureText(b.text).width, bw = w + fs * .8, bh = fs * 1.05;
+      rr(g, -bw / 2, -bh / 2, bw, bh, bh * .3); g.fillStyle = 'rgba(8,10,14,.78)'; g.fill();
+      g.lineWidth = 2; g.strokeStyle = b.color; g.globalAlpha = (1 - out) * .55; g.stroke(); g.globalAlpha = 1 - out;
+      g.lineWidth = fs * .2; g.strokeStyle = '#000'; g.strokeText(b.text, 0, fs * .04);
+      g.fillStyle = b.color; g.fillText(b.text, 0, fs * .04);
       g.restore();
     }
   }
@@ -1502,6 +1594,7 @@ function maybeSpawn() {
 
 function gameOver() {
   clearSave(mode);
+  rankAutoSend(mode);   // ランキングに登録済みで自己ベストを更新していたら送る
   $('final').textContent = score;
   $('finalFloor').textContent = floorLabel(floorNo);
   $('over').hidden = false;
@@ -1819,11 +1912,107 @@ const APPS_ICON = [
 ];
 {
   const g = $('appsIcon').getContext('2d');
-  g.fillStyle = '#e8edf4';   // UI の文字と同じ色
+  g.fillStyle = '#111';   // タイトル画面の文字と同じ色（白地に黒）
   APPS_ICON.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') g.fillRect(x, y, 1, 1); }));
 }
-const isJa = /^ja/i.test(new URLSearchParams(location.search).get('lang') || navigator.language || '');
-$('appsMsg').textContent = isJa ? 'アプリ一覧に移動します。\nこのゲームを離れますがよろしいですか？' : 'This will take you to the app list.\nDo you want to leave this game?';
+// ======================================================================
+// 言語：端末が日本語・韓国語・中国語ならその言葉、ほかは英語。ヘルプの一番下で変えられる（端末に保存）
+// 文を足したら4つの言語すべてに入れる
+// ======================================================================
+const LANGS = ['ja', 'en', 'ko', 'zh'];
+const LANG_KEY = 'maisondetetra.lang';
+function detectLang() {
+  const q = (new URLSearchParams(location.search).get('lang') || '').toLowerCase().slice(0, 2);
+  if (LANGS.includes(q)) return q;
+  try { const v = localStorage.getItem(LANG_KEY); if (LANGS.includes(v)) return v; } catch (e) {}
+  const l = ((navigator.languages && navigator.languages[0]) || navigator.language || '').toLowerCase();
+  return l.startsWith('ja') ? 'ja' : l.startsWith('ko') ? 'ko' : l.startsWith('zh') ? 'zh' : 'en';
+}
+let LANG = detectLang();
+const TXT = {
+  ja: { helpTitle: '遊び方', offline: 'オフラインモード：', lang: '言語 / Language',
+        apps: 'アプリ一覧に移動します。\nこのゲームを離れますがよろしいですか？',
+        help: ['下の3つのミノをドラッグして盤に置きます。タップすると右に回ります。',
+               'エリアが全部埋まるか、盤の端から端まで縦か横に1列並ぶと消えます。',
+               'エリアをフリックすると、となりのエリアと入れ替わります。',
+               'モンスターをふくめて消すとダメージ。ラインは1本につき ATK、エリアは ATK×2。',
+               '1手でまとめて消すとダメージが倍に。消えたライン＋エリアの数だけ倍（3ラインなら3倍、1エリア＋1ラインなら2倍）。',
+               '縦のラインで ATK+1、横のラインで DEF+1、エリアで体力の最大+1と全回復。',
+               '残ったモンスターは毎手、攻撃力－DEF のダメージを与えてきます。',
+               '得点は倒した敵の数。ふつうの敵は1点、ボスは10点。',
+               'モンスターを8体倒すと、2×2 の大きさのボスが出てきます。ボスがいる間は毎手 DEF が1減ります。',
+               'ボスを倒すと階が上がります。1ST FLOOR からスタート。',
+               '体力が0になるか、どこにも置けなくなるとゲームオーバー。',
+               '途中経過は自動で保存されます。トップで選ぶと CONTINUE で続きから遊べます。',
+               'ランキングは RANKING から。自己ベストを名前をつけて登録できます。',
+               '下のオフラインモードスイッチをオンにすると電波の届かない場所でも遊べます。'] },
+  en: { helpTitle: 'How to Play', offline: 'Offline mode:', lang: 'Language',
+        apps: 'This will take you to the app list.\nDo you want to leave this game?',
+        help: ['Drag the three pieces at the bottom onto the board. Tap a piece to rotate it clockwise.',
+               'An area clears when it is completely filled, or when a full row or column across the board is filled.',
+               'Flick an area to swap it with the area next to it.',
+               'Clearing cells that include a monster damages it: ATK for each line, ATK×2 for each area.',
+               'Clear several at once to multiply the damage by the number of lines + areas cleared (3 lines = ×3, 1 area + 1 line = ×2).',
+               'A column gives ATK+1, a row gives DEF+1, and an area gives max HP+1 and fully heals you.',
+               'Monsters left on the board attack every move for (their attack − your DEF) damage.',
+               'Your score is the number of enemies defeated: 1 point per enemy, 10 per boss.',
+               'After 8 monsters are defeated, a 2×2 boss appears. While the boss is out, your DEF drops by 1 every move.',
+               'Defeat the boss to go up a floor. You start on the 1ST FLOOR.',
+               'The game ends when your HP reaches 0 or no piece can be placed.',
+               'Your progress is saved automatically. Choose the board on the title screen and press CONTINUE to resume.',
+               'Open RANKING to see the rankings. You can submit your best score with a name.',
+               'Turn on the offline mode switch below to play where there is no signal.'] },
+  ko: { helpTitle: '플레이 방법', offline: '오프라인 모드:', lang: '언어 / Language',
+        apps: '앱 목록으로 이동합니다.\n이 게임을 떠나도 괜찮습니까?',
+        help: ['아래의 블록 3개를 드래그해서 보드에 놓습니다. 탭하면 오른쪽으로 회전합니다.',
+               '구역이 전부 채워지거나, 보드 끝에서 끝까지 가로 또는 세로 한 줄이 채워지면 사라집니다.',
+               '구역을 플릭하면 옆 구역과 자리가 바뀝니다.',
+               '몬스터가 포함된 칸을 지우면 데미지를 줍니다. 줄 하나당 ATK, 구역은 ATK×2.',
+               '한 번에 여러 개를 지우면 데미지가 배가 됩니다. 지운 줄+구역의 수만큼 배(3줄이면 3배, 1구역+1줄이면 2배).',
+               '세로줄은 ATK+1, 가로줄은 DEF+1, 구역은 최대 체력+1과 체력 전부 회복.',
+               '남은 몬스터는 매 턴 (공격력 − DEF)만큼 데미지를 줍니다.',
+               '점수는 쓰러뜨린 적의 수입니다. 일반 적은 1점, 보스는 10점.',
+               '몬스터를 8마리 쓰러뜨리면 2×2 크기의 보스가 나타납니다. 보스가 있는 동안에는 매 턴 DEF가 1씩 줄어듭니다.',
+               '보스를 쓰러뜨리면 층이 올라갑니다. 1ST FLOOR에서 시작합니다.',
+               '체력이 0이 되거나 어디에도 놓을 수 없게 되면 게임 오버.',
+               '진행 상황은 자동으로 저장됩니다. 타이틀에서 보드를 고르면 CONTINUE로 이어서 할 수 있습니다.',
+               '랭킹은 RANKING에서. 최고 기록을 이름과 함께 등록할 수 있습니다.',
+               '아래의 오프라인 모드 스위치를 켜면 전파가 닿지 않는 곳에서도 플레이할 수 있습니다.'] },
+  zh: { helpTitle: '玩法', offline: '离线模式：', lang: '语言 / Language',
+        apps: '将前往应用列表。\n确定要离开这个游戏吗？',
+        help: ['将下方的3个方块拖到棋盘上放置。点击可向右旋转。',
+               '区域全部填满，或棋盘从一端到另一端的横行或竖列填满时会消除。',
+               '轻扫区域，可与相邻区域交换位置。',
+               '消除包含怪物的格子会造成伤害。每条线造成 ATK，区域造成 ATK×2。',
+               '一次消除多个时伤害加倍，倍数为消除的线＋区域的数量（3条线为3倍，1个区域＋1条线为2倍）。',
+               '消除竖列 ATK+1，横行 DEF+1，区域使体力上限+1并完全恢复。',
+               '剩下的怪物每回合造成（攻击力 − DEF）的伤害。',
+               '得分为击败敌人的数量。普通敌人1分，首领10分。',
+               '击败8只怪物后，会出现2×2大小的首领。首领在场时，每回合 DEF 减1。',
+               '击败首领后楼层上升。从 1ST FLOOR 开始。',
+               '体力变为0或无处可放时游戏结束。',
+               '进度会自动保存。在标题画面选择棋盘，即可用 CONTINUE 继续游戏。',
+               '在 RANKING 查看排行榜。可以用名字登记你的最佳成绩。',
+               '打开下方的离线模式开关，即使在没有信号的地方也能玩。'] },
+};
+const tx = k => (TXT[LANG][k] !== undefined ? TXT[LANG][k] : TXT.en[k]);
+const LANG_ATTR = { ja: 'ja', en: 'en', ko: 'ko', zh: 'zh-Hans' };
+function applyLang() {
+  document.documentElement.lang = LANG_ATTR[LANG];
+  $('helpTitle').textContent = tx('helpTitle');
+  const ul = $('helpList'); ul.innerHTML = '';
+  for (const t of tx('help')) { const li = document.createElement('li'); li.textContent = t; ul.append(li); }
+  $('offlineLabel').textContent = tx('offline');
+  $('langLabel').textContent = tx('lang');
+  for (const b of document.querySelectorAll('#langBtns button')) b.setAttribute('aria-pressed', String(b.dataset.l === LANG));
+  $('appsMsg').textContent = tx('apps');
+  if (typeof rankApplyLang === 'function') rankApplyLang();
+}
+for (const b of document.querySelectorAll('#langBtns button')) b.addEventListener('click', () => {
+  SE.click(); LANG = b.dataset.l;
+  try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {}
+  applyLang();
+});
 function closeApps() { $('appsDlg').hidden = true; $('appsBtn').focus(); }
 $('appsBtn').addEventListener('click', () => { SE.click(); $('appsDlg').hidden = false; $('appsNo').focus(); });
 $('appsYes').addEventListener('click', () => { location.href = 'https://daisuqe.github.io/'; });
@@ -1847,6 +2036,12 @@ You may play the game as published at its official page.
 daisuqe が保有します。著作権者の事前の書面による許可なく、全部または一部を、
 複製、改変、再配布、転載、販売、公開することを禁じます。
 公式に公開されているページで、遊ぶことは自由です。
+
+Font: EB Garamond — Copyright 2017 The EB Garamond Project Authors
+(https://github.com/octaviopardo/EBGaramond12). Licensed under the SIL Open Font
+License, Version 1.1 (see OFL.txt). The font is not covered by the terms above.
+書体 EB Garamond は SIL Open Font License 1.1 で配られているものです(OFL.txt)。
+上の決まりの対象ではありません。
 `;
 $('licText').textContent = LICENSE_TEXT;
 function closeLic() { $('licPage').hidden = true; $('copyBtn').focus(); }
@@ -1878,6 +2073,179 @@ $('helpLink').addEventListener('click', openHelp);
 $('helpClose').addEventListener('click', () => { SE.click(); closeHelp(); });
 $('helpPage').addEventListener('click', e => { if (e.target === $('helpPage')) closeHelp(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('helpPage').hidden) closeHelp(); });
+
+// ======================================================================
+// オンラインランキング（Cloudflare Workers + D1、server/）。盤ごとに別々、100位まで
+// 名前は8文字まで・何語でも。登録すると端末に覚え、以後は自己ベストを更新したらゲームの終わりに自動で送る
+// ======================================================================
+const RANK_API = 'https://maison-de-tetra-rank.haradadaisuke.workers.dev';
+const RANK_NAME_KEY = 'maisondetetra.name';
+const RANK_SENT_KEY = m => 'maisondetetra.sent.' + m;   // サーバーに送った自己ベスト
+const NAME_MAX = 8;
+const RTX = {
+  ja: { reg: 'ランキングに登録', regAgain: '自己ベストを登録', mine: '自己ベスト', as: '登録名', noBest: 'まだ記録がありません。遊んでスコアを出すと登録できます',
+        label: '名前（8文字まで・何語でも）', note: n => 'この盤の自己ベスト ' + n + ' を登録します', send: '登録する', cancel: 'やめる', sending: '送信中…',
+        loading: '読み込み中…', empty: 'まだ誰も登録していません', loadErr: 'ランキングを読み込めませんでした。電波のよい所でもう一度開いてください',
+        done: (r, inTop) => '登録しました。' + r + '位です' + (inTop ? '' : '（表示は100位まで）'), same: (r) => '登録済みです（' + r + '位）',
+        e_empty: '名前を入れてください', 'e_too-long': '8文字までです', 'e_bad-char': '使えない文字が入っています', 'e_bad-word': 'その名前は使えません。別の名前にしてください',
+        e_rate: '送信が多すぎます。しばらくしてからもう一度お試しください', e_net: 'つながりませんでした。電波のよい所でもう一度お試しください', e_other: '登録できませんでした' },
+  en: { reg: 'Submit to Ranking', regAgain: 'Submit Your Best', mine: 'Your best', as: 'Name', noBest: 'No score yet. Play a game to submit your score.',
+        label: 'Name (up to 8 characters, any language)', note: n => 'Your best score ' + n + ' on this board will be submitted.', send: 'Submit', cancel: 'Cancel', sending: 'Sending…',
+        loading: 'Loading…', empty: 'No entries yet.', loadErr: 'Could not load the ranking. Please try again with a better connection.',
+        done: (r, inTop) => 'Submitted! You are #' + r + '.' + (inTop ? '' : ' (Top 100 are shown.)'), same: (r) => 'Already submitted (#' + r + ').',
+        e_empty: 'Please enter a name.', 'e_too-long': 'Up to 8 characters.', 'e_bad-char': 'The name contains characters that cannot be used.', 'e_bad-word': 'That name cannot be used. Please choose another.',
+        e_rate: 'Too many submissions. Please try again later.', e_net: 'Could not connect. Please try again with a better connection.', e_other: 'Could not submit.' },
+  ko: { reg: '랭킹에 등록', regAgain: '최고 기록 등록', mine: '내 최고 기록', as: '등록 이름', noBest: '아직 기록이 없습니다. 플레이해서 점수를 내면 등록할 수 있습니다.',
+        label: '이름 (8자까지, 어떤 언어든)', note: n => '이 보드의 최고 기록 ' + n + '을(를) 등록합니다.', send: '등록', cancel: '취소', sending: '전송 중…',
+        loading: '불러오는 중…', empty: '아직 등록한 사람이 없습니다.', loadErr: '랭킹을 불러올 수 없습니다. 연결 상태가 좋은 곳에서 다시 열어 주세요.',
+        done: (r, inTop) => '등록했습니다. ' + r + '위입니다.' + (inTop ? '' : ' (100위까지 표시)'), same: (r) => '이미 등록되어 있습니다 (' + r + '위).',
+        e_empty: '이름을 입력하세요.', 'e_too-long': '8자까지입니다.', 'e_bad-char': '사용할 수 없는 문자가 있습니다.', 'e_bad-word': '그 이름은 사용할 수 없습니다. 다른 이름을 정해 주세요.',
+        e_rate: '전송이 너무 많습니다. 잠시 후 다시 시도하세요.', e_net: '연결할 수 없습니다. 연결 상태가 좋은 곳에서 다시 시도하세요.', e_other: '등록할 수 없습니다.' },
+};
+RTX.zh = { reg: '登记到排行榜', regAgain: '登记最佳成绩', mine: '最佳成绩', as: '登记名', noBest: '还没有记录。玩一局获得分数后即可登记。',
+        label: '名字（最多8个字，任何语言）', note: n => '将登记本棋盘的最佳成绩 ' + n + '。', send: '登记', cancel: '取消', sending: '发送中…',
+        loading: '加载中…', empty: '还没有人登记。', loadErr: '无法加载排行榜。请在信号良好的地方重新打开。',
+        done: (r, inTop) => '登记成功！第 ' + r + ' 名。' + (inTop ? '' : '（显示前100名）'), same: (r) => '已登记（第 ' + r + ' 名）。',
+        e_empty: '请输入名字。', 'e_too-long': '最多8个字。', 'e_bad-char': '包含无法使用的字符。', 'e_bad-word': '该名字无法使用，请换一个名字。',
+        e_rate: '发送次数过多，请稍后再试。', e_net: '无法连接。请在信号良好的地方重试。', e_other: '无法登记。' };
+const rt = k => (RTX[LANG][k] !== undefined ? RTX[LANG][k] : RTX.en[k]);
+// 言語を変えたときに、ランキング画面の文も入れ直す
+function rankApplyLang() {
+  $('rankLabel').textContent = rt('label'); $('rankSend').textContent = rt('send'); $('rankCancel').textContent = rt('cancel');
+  if (!$('rankPage').hidden) { rankRenderEntry(); if (!$('rankForm').hidden) $('rankNote').textContent = rt('note')(rankBest(rankMode)); }
+}
+// 名前のきまり（サーバーの server/src/index.js と同じ一覧）
+const gCount = t => { try { return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(t)].length; } catch (e) { return [...t].length; } };
+const cleanName = s => String(s == null ? '' : s).normalize('NFC').replace(/\s+/g, ' ').trim();
+const BAD_CHARS = new RegExp('[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufffd<>]');
+const BAD_PART=['fuck','fuk','fck','shit','cunt','dick','cock','puss','slut','whor','bitc','nigg','nigr','nazi','hitl','porn','rape','twat','wank','jizz','kike','spic','chink','retard','faggot','dildo','penis','vagin','anus','anal','boob','tits','cum',
+  'ちんこ','ちんぽ','ちんちん','まんこ','うんこ','うんち','せっくす','おっぱい','ころす','ころせ','しね','きちがい','きちが','がいじ','ちょん','しなじん','れいぷ','ふぁっく','やりまん','やりちん','ちくび','いんぽ','死ね','氏ね','殺す','殺せ','糞','屑','犯す','強姦','売春','支那','池沼','基地外','害児','肉便器','淫','痴漢',
+  '씨발','시발','ㅅㅂ','ㅆㅂ','병신','ㅂㅅ','좆','존나','개새','새끼','지랄','애미','니미','보지','자지','섹스','꺼져','닥쳐','엠창','느금','쪽발','쪽바리','한남충','김치녀','창녀','걸레',
+  '傻逼','操你','妈的','他妈','屌','日你','婊子','鸡巴'];
+const BAD_EXACT=['ass','fag','sex','kkk','tit','dik','wtf','stfu','gay','hoe','ho','die','kill','jap','うざい','かす','ばか','あほ','ごみ','くず','ぶす','でぶ','はげ','미친','바보','멍청'];
+function badKey(t){
+  let s=String(t||'').normalize('NFKC').toLowerCase();
+  s=s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
+  s=s.replace(/[0134578@$!|]/g,c=>({'0':'o','1':'i','3':'e','4':'a','5':'s','7':'t','8':'b','@':'a','$':'s','!':'i','|':'i'})[c]);
+  return s.replace(/[\s\-_.・ー〜~*+=#^'"`,:;()\[\]{}<>\/\\?]/g,'');
+}
+function badName(t){const k=badKey(t);if(!k)return false;return BAD_EXACT.includes(k)||BAD_PART.some(w=>k.includes(w))}
+function nameError(n) {
+  if (!n) return 'empty';
+  if (BAD_CHARS.test(n)) return 'bad-char';
+  if (gCount(n) > NAME_MAX) return 'too-long';
+  if (badName(n)) return 'bad-word';
+  return null;
+}
+const rankBest = m => +(localStorage.getItem(MODES[m].bestKey) || 0);
+const rankSent = m => +(localStorage.getItem(RANK_SENT_KEY(m)) || 0);
+const rankName = () => localStorage.getItem(RANK_NAME_KEY) || '';
+function rankFetch(path, body) {
+  const ac = 'AbortController' in window ? new AbortController() : null;
+  const tm = ac ? setTimeout(() => ac.abort(), 8000) : 0;
+  return fetch(RANK_API + path, Object.assign(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}, ac ? { signal: ac.signal } : {}))
+    .then(r => r.json()).finally(() => clearTimeout(tm));
+}
+// 自己ベストを送る。成功したら送った値を覚える
+function rankSubmit(m, name) {
+  const best = rankBest(m);
+  return rankFetch('/api/score', { name, mode: String(m), score: best }).then(r => {
+    if (r && r.ok) localStorage.setItem(RANK_SENT_KEY(m), best);
+    return r;
+  });
+}
+// 登録済みなら、まだ送っていない自己ベストを黙って送る（ゲームの終わり・ランキングを開いたとき）
+function rankAutoSend(m) {
+  const name = rankName();
+  if (!name || rankBest(m) <= rankSent(m) || navigator.onLine === false) return Promise.resolve(null);
+  return rankSubmit(m, name).catch(() => null);
+}
+let rankMode = 6, rankReq = 0;
+function rankRenderEntry() {
+  const best = rankBest(rankMode), name = rankName();
+  $('rankReg').textContent = name ? rt('regAgain') : rt('reg');
+  $('rankReg').disabled = best <= 0;
+  $('rankMine').innerHTML = '';
+  if (best <= 0) { $('rankMine').textContent = rt('noBest'); return; }
+  const a = document.createElement('span'); a.append(rt('mine') + ' '); const b = document.createElement('b'); b.textContent = best; a.append(b);
+  $('rankMine').append(a);
+  if (name) { $('rankMine').append(document.createElement('br'), rt('as') + '：' + name); }
+}
+function rankLoad(showMe) {   // showMe：自分の行が見えるところまで表を動かす
+  const my = ++rankReq, list = $('rankList');
+  list.innerHTML = '<li class="info">' + rt('loading') + '</li>';
+  rankAutoSend(rankMode).then(() => rankFetch('/api/ranking?mode=' + rankMode)).then(r => {
+    if (my !== rankReq) return;
+    list.innerHTML = '';
+    const rows = (r && r.list) || [];
+    if (!rows.length) { list.innerHTML = '<li class="info">' + rt('empty') + '</li>'; return; }
+    const meKey = rankName().normalize('NFKC').toLowerCase();
+    rows.forEach((x, i) => {
+      const li = document.createElement('li');
+      if (meKey && x.name.normalize('NFKC').toLowerCase() === meKey) li.className = 'me';
+      const rk = document.createElement('span'); rk.className = 'rk'; rk.textContent = i + 1;
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = x.name;
+      const sc = document.createElement('span'); sc.className = 'sc'; sc.textContent = x.score;
+      li.append(rk, nm, sc); list.append(li);
+    });
+    rankRenderEntry();
+    const me = list.querySelector('.me');
+    if (showMe && me) list.scrollTop = me.offsetTop - list.offsetTop - list.clientHeight / 2 + me.offsetHeight / 2;
+  }).catch(() => { if (my === rankReq) list.innerHTML = '<li class="info">' + rt('loadErr') + '</li>'; });
+}
+function rankSetMode(m) {
+  rankMode = m;
+  for (const t of document.querySelectorAll('.rtab')) t.setAttribute('aria-selected', String(+t.dataset.m === m));
+  $('rankForm').hidden = true; $('rankReg').hidden = false; $('rankMine').hidden = false; $('rankMsg').textContent = ''; $('rankMsg').className = '';
+  rankRenderEntry(); rankLoad();
+}
+function rankCountUpd() {
+  const n = gCount(cleanName($('rankName').value));
+  $('rankCount').textContent = n + '/' + NAME_MAX; $('rankCount').classList.toggle('over', n > NAME_MAX);
+}
+function openRank() {
+  SE.click();
+  rankApplyLang();
+  $('rankPage').hidden = false;
+  rankSetMode(MODES[mode] ? mode : 6);
+  $('rankClose').focus();
+}
+function closeRank() { $('rankPage').hidden = true; $('rankLink').focus(); }
+$('rankLink').addEventListener('click', openRank);
+$('rankClose').addEventListener('click', () => { SE.click(); closeRank(); });
+$('rankPage').addEventListener('click', e => { if (e.target === $('rankPage')) closeRank(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('rankPage').hidden) closeRank(); });
+for (const t of document.querySelectorAll('.rtab')) t.addEventListener('click', () => { SE.click(); rankSetMode(+t.dataset.m); });
+$('rankReg').addEventListener('click', () => {
+  SE.click();
+  $('rankReg').hidden = true; $('rankMine').hidden = true; $('rankForm').hidden = false; $('rankMsg').textContent = '';
+  $('rankNote').textContent = rt('note')(rankBest(rankMode));
+  $('rankName').value = rankName(); $('rankErr').textContent = ''; rankCountUpd();
+  $('rankName').focus();
+});
+$('rankName').addEventListener('input', () => { rankCountUpd(); $('rankErr').textContent = ''; });
+$('rankCancel').addEventListener('click', () => { SE.click(); $('rankForm').hidden = true; $('rankReg').hidden = false; $('rankMine').hidden = false; $('rankReg').focus(); });
+$('rankForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = cleanName($('rankName').value), err = nameError(name);
+  if (err) { $('rankErr').textContent = rt('e_' + err); $('rankName').focus(); return; }
+  SE.click();
+  $('rankSend').disabled = true; $('rankSend').textContent = rt('sending');
+  const m = rankMode;
+  rankSubmit(m, name).then(r => {
+    if (r && r.ok) {
+      localStorage.setItem(RANK_NAME_KEY, name);
+      $('rankForm').hidden = true; $('rankReg').hidden = false; $('rankMine').hidden = false;
+      $('rankMsg').className = 'ok'; $('rankMsg').textContent = r.improved ? rt('done')(r.rank, r.inTop) : rt('same')(r.rank);
+      rankRenderEntry(); rankLoad(true);
+    } else {
+      const code = r && r.error;
+      $('rankErr').textContent = rt('e_' + code) || rt('e_other');
+    }
+  }).catch(() => { $('rankErr').textContent = rt('e_net'); })
+    .finally(() => { $('rankSend').disabled = false; $('rankSend').textContent = rt('send'); });
+});
+applyLang();   // 最初の言語で文を入れる（ランキングの文の用意ができてから）
 
 // オフラインモード：オンにすると sw.js がゲームのファイルを端末に保存し、電波がなくても遊べる。
 // デフォルトはオフ。オフにするとこのゲームの登録だけ解除し、保存したファイルも消す（同じサイトのほかのゲームはそのまま）
@@ -1916,7 +2284,7 @@ layout();
 showTitle();
 requestAnimationFrame(frame);
 // フォントが読み込まれたら数字を描き直す
-if (document.fonts) document.fonts.load('bold 16px Yodaka').then(() => { for (const el of cellEls) el.dataset.key = ''; render(); }).catch(() => {});
+if (document.fonts) document.fonts.load('bold 16px EBG').then(() => { for (const el of cellEls) el.dataset.key = ''; render(); }).catch(() => {});
 </script>
 </body>
 </html>

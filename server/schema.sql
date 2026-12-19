@@ -1,0 +1,13 @@
+-- Maison de Tetra のランキング（Cloudflare D1）。作り方は server/README.md
+CREATE TABLE IF NOT EXISTS scores (
+  mode       TEXT NOT NULL,             -- 6（3×3×4）/ 4（4×4×4）
+  name_key   TEXT NOT NULL,             -- 同じ名前かを調べる用（NFKC・小文字）
+  name       TEXT NOT NULL,             -- 表示する名前（どの言語でも、見た目で1〜8文字）
+  score      INTEGER NOT NULL,          -- その名前のいちばん良いスコア（倒した敵の数、ボスは10）
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,          -- いまのスコアを出した時刻（同点なら早いほうが上）
+  PRIMARY KEY (mode, name_key)
+);
+CREATE INDEX IF NOT EXISTS idx_scores_rank ON scores (mode, score DESC, updated_at ASC);
+
+CREATE TABLE IF NOT EXISTS ratelimit (k TEXT PRIMARY KEY, n INTEGER NOT NULL, reset_at INTEGER NOT NULL);

@@ -1,0 +1,12 @@
+name = "maison-de-tetra-rank"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "maison-de-tetra-rank"
+database_id = "a8eef12a-ad51-463d-90f7-ac1c673a23dd"   # wrangler d1 create maison-de-tetra-rank の結果
+
+[vars]
+# ゲームのページ（ここからだけ呼べる）。カンマ区切り
+ALLOW_ORIGINS = "https://daisuqe.github.io,http://localhost:8776"
