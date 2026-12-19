@@ -46,16 +46,17 @@
     for (const [r, c] of p.cells) grid[r0 + r][c0 + c] = p.type;
     pieces[i] = randPiece();
     const cl = findClears(grid);
+    const combo = comboOf(cl);
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (inClears(cl, r, c) && !isMon(grid[r][c])) grid[r][c] = null;
     if (cl.rows.length || cl.cols.length) {
       const touched = new Map();
-      for (const o of monsters()) if (monLines(cl, o.m, o.r, o.c)) touched.set(o.m, monLines(cl, o.m, o.r, o.c) * player.atk);
+      for (const o of monsters()) if (monLines(cl, o.m, o.r, o.c)) touched.set(o.m, monLines(cl, o.m, o.r, o.c) * player.atk * combo);
       for (const [m, d] of touched) hit(m, d);
       player.atk += cl.cols.length; player.def += cl.rows.length;
     }
     if (cl.areas.length) {
       const hits = monsters().filter(o => cl.areas.includes(areaOf(o.r, o.c))).map(o => o.m);
-      for (const m of hits) hit(m, 2 * player.atk);
+      for (const m of hits) hit(m, 2 * player.atk * combo);
       player.maxHp += cl.areas.length; player.hp = player.maxHp;
     }
     clears += cl.rows.length + cl.cols.length + cl.areas.length;

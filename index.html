@@ -29,21 +29,33 @@
   }
   header { display: flex; flex-direction: column; gap: 8px; }
   .row1 { display: flex; align-items: flex-end; gap: 12px; }
-  #score { font-size: 36px; font-weight: 700; line-height: 1; flex: 1; }
-  #best { font-size: 14px; opacity: .6; }
+  #score { font-family: Yodaka, system-ui, sans-serif; font-size: 36px; font-weight: 700; line-height: 1; flex: 1; }
+  #floor { font-size: 14px; font-weight: 700; white-space: nowrap; }
+  #bossc { white-space: nowrap; }
+  .fb2 { display: flex; align-items: baseline; gap: 10px; }
+  /* 階が上がる演出（DIGRI の逆向き）：今の階が止まる → 今の階は下へ、次の階が上から現れて中央に止まる → 全体が消える */
+  #floorFx { position: fixed; inset: 0; z-index: 15; display: none; align-items: center; justify-content: center; pointer-events: none; background: rgba(0,0,0,.94); }
+  #floorFx.on { display: flex; animation: fbg 4.6s forwards; }
+  @keyframes fbg { 0% { opacity: 0; } 9%, 90% { opacity: 1; } 100% { opacity: 0; } }
+  #floorFx span { position: absolute; white-space: nowrap; font-family: Yodaka, system-ui, sans-serif; font-size: 50px; color: #fff; letter-spacing: .06em; }
+  #floorFx.on .fa { animation: fla 4.6s ease-in-out forwards; }
+  #floorFx.on .fb { animation: flb 4.6s ease-in-out forwards; }
+  @media (max-width: 520px) { #floorFx span { font-size: 36px; } }   /* Yodaka は 1ドット=0.14em：50px で 7px、36px で約 5px */
+  @keyframes fla { 0%, 35% { transform: translateY(0); } 58%, 100% { transform: translateY(65vh); } }
+  @keyframes flb { 0%, 35% { transform: translateY(-65vh); } 58%, 100% { transform: translateY(0); } }
   #bossc { font-size: 14px; font-weight: 700; color: #f0c84a; opacity: .8; }
   #bossc.on { color: #ff6b6b; opacity: 1; animation: bosson .8s ease-in-out infinite alternate; }
   @keyframes bosson { 0% { opacity: .55; } 100% { opacity: 1; } }
   .hb {
-    font: inherit; font-size: 12px; padding: 3px 8px; border-radius: 6px; cursor: pointer;
+    font: inherit; font-size: 12px; white-space: nowrap; padding: 3px 8px; border-radius: 6px; cursor: pointer;
     background: transparent; color: #e8edf4; border: 1px solid rgba(232,237,244,.35); opacity: .75;
   }
-  .row2 { display: flex; align-items: center; gap: 14px; font-weight: 700; font-size: 32px; }
-  .hpbar { position: relative; flex: 1; height: 40px; border-radius: 8px; background: #2b3444; overflow: hidden; }
+  .row2 { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 32px; font-family: Yodaka, system-ui, sans-serif; }
+  .hpbar { position: relative; flex: 1; min-width: 120px; height: 40px; border-radius: 8px; background: #2b3444; overflow: hidden; }
   .hpbar i { position: absolute; left: 0; top: 0; bottom: 0; background: #4fb85a; transition: width .25s, background .25s; }
-  .hpbar span { position: relative; display: block; text-align: center; line-height: 40px; font-size: 26px; text-shadow: 0 1px 3px #000; }
+  .hpbar span { position: relative; display: block; text-align: center; line-height: 40px; font-size: 22px; white-space: nowrap; text-shadow: 0 1px 3px #000; }
   .stat { white-space: nowrap; line-height: 1; }
-  .stat small { font-size: 22px; opacity: .75; margin-right: 4px; }
+  .stat small { font-size: 16px; opacity: .75; margin-right: 3px; }
   #atk { color: #ffb35c; }
   #def { color: #6fa8ff; }
   .bump { animation: bump .4s ease-out; }
@@ -98,6 +110,9 @@
     background: rgba(15, 20, 28, .82);
   }
   #over[hidden] { display: none; }
+  #over .t, #over .n, #over .l { font-family: Yodaka, system-ui, sans-serif; }
+  #over .sc { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  #over .l { font-size: 16px; letter-spacing: .1em; opacity: .6; }
   #over .t { font-size: 22px; letter-spacing: .1em; opacity: .8; }
   #over .n { font-size: 64px; font-weight: 700; }
   #over button {
@@ -168,13 +183,14 @@
   .mode.ask .choice { display: flex; }
   .mode.ask .lb small { display: none; }
   .mode .cb { display: block; padding: 8px 0; border-radius: 8px; background: #e8edf4; color: #1d2430; font-weight: 700; font-size: 16px; }
+  .mode .cb small { display: block; font-size: 11px; font-weight: 400; opacity: .7; margin-top: 2px; }
   .mode .cb.sub { background: transparent; color: #e8edf4; border: 1px solid rgba(232,237,244,.4); font-weight: 400; font-size: 14px; }
 </style>
 </head>
 <body>
 <div id="app">
   <header id="head">
-    <div class="row1"><div id="score">0</div><div id="bossc">BOSS 0/8</div><div id="best">BEST 0</div><button id="se" class="hb">SE ON</button><button id="menu" class="hb">MENU</button></div>
+    <div class="row1"><div id="score">0</div><div class="fb2"><div id="floor">1F</div><div id="bossc">BOSS 0/8</div></div><button id="se" class="hb">SE ON</button><button id="menu" class="hb">MENU</button></div>
     <div class="row2">
       <div class="hpbar" id="hpbar"><i id="hpfill"></i><span id="hptext">20/20</span></div>
       <div class="stat" id="atk"><small>ATK</small><b id="atkv">1</b></div>
@@ -186,9 +202,11 @@
 </div>
 <div id="drag"></div>
 <canvas id="fxc"></canvas>
+<div id="floorFx"><span class="fa">1ST FLOOR</span><span class="fb">2ND FLOOR</span></div>
 <div id="over" hidden>
   <div class="t">GAME OVER</div>
-  <div class="n" id="final">0</div>
+  <div class="sc"><div class="l">SCORE</div><div class="n" id="final">0</div></div>
+  <div class="t" id="finalFloor">1ST FLOOR</div>
   <button id="retry">RETRY</button>
   <button id="menu2" class="sub">MENU</button>
 </div>
@@ -220,10 +238,12 @@
       <li>エリアが全部埋まるか、盤の端から端まで縦か横に1列並ぶと消えます。</li>
       <li>エリアをフリックすると、となりのエリアと入れ替わります。</li>
       <li>モンスターをふくめて消すとダメージ。ラインは1本につき ATK、エリアは ATK×2。</li>
+      <li>1手でまとめて消すとダメージが倍に。消えたライン＋エリアの数だけ倍（3ラインなら3倍、1エリア＋1ラインなら2倍）。</li>
       <li>縦のラインで ATK+1、横のラインで DEF+1、エリアで体力の最大+1と全回復。</li>
       <li>残ったモンスターは毎手、攻撃力−DEF のダメージを与えてきます。</li>
       <li>得点は倒した敵の数。ふつうの敵は1点、ボスは10点。</li>
       <li>モンスターを8体倒すと、2×2 の大きさのボスが出てきます。ボスがいる間は毎手 DEF が1減ります。</li>
+      <li>ボスを倒すと階が上がります。1ST FLOOR からスタート。</li>
       <li>体力が0になるか、どこにも置けなくなるとゲームオーバー。</li>
       <li>途中経過は自動で保存されます。トップで選ぶと CONTINUE で続きから遊べます。</li>
       <li>下のオフラインモードスイッチをオンにすると電波の届かない場所でも遊べます</li>
@@ -327,6 +347,9 @@ const SE = {
   block() { tone(700, .1, 'square', .07, 0, 420); tone(1100, .06, 'square', .05); },
   smith() { [0, .22].forEach(w => { tone(1250, .35, 'square', .09, w); tone(1870, .3, 'square', .05, w); }); },
   enemyAtk() { tone(330, .12, 'square', .08, 0, 660); },
+  combo(n) { for (let i = 0; i < Math.min(n, 6); i++) tone(660 * Math.pow(2, i * 4 / 12), .08, 'square', .06, i * .06); },
+  floorUp() { [196, 262, 349, 440, 523].forEach((f, i) => tone(f, .22, 'square', .08, i * .13)); },   // DIGRI の階の音を上り向きに
+  arrive() { tone(784, .15, 'square', .07); tone(1047, .3, 'square', .07, .12); },
   drain() { tone(700, .18, 'square', .06, 0, 180); tone(350, .22, 'square', .05, .06, 90); },
   katana() { tone(3200, .07, 'square', .045, 0, 900); tone(5200, .05, 'square', .03, .01, 2400); tone(160, .14, 'square', .07, .03, 60); },
   shuffle() { tone(300, .25, 'square', .07, 0, 1200); tone(1200, .25, 'square', .05, .12, 300); },
@@ -383,7 +406,8 @@ const rotated = p => makePiece(p.type, rotate(p.cells));
 const PLAYER_START = { hp: 20, atk: 1, def: 0 };
 // 敵の強さは「消した数」（ライン＋エリア、clears）で決める。得点（倒した数）とは別
 // 自分の ATK・DEF はだいたい消した数の半分ずつ伸びるので、モンスターもそれに合わせて伸ばす
-const monsterHp  = s => 2 + Math.floor(s * 0.6) + rnd(2);
+// 体力の伸び方も盤ごと（MODES の hpK）。まとめ消しの倍率を入れたとき 6×6 だけ楽になったので上げた
+const monsterHp  = s => 2 + Math.floor(s * MODES[mode].hpK) + rnd(2);
 // 攻撃力の伸び方は盤ごと（MODES の atkStep：消した数がいくつで +1 か）。2026-12-19 のシミュレーションで決めた
 const atkStep = () => MODES[mode].atkStep;
 const monsterAtk = s => 1 + Math.floor(s / atkStep()) + (s >= atkStep() * 3 && Math.random() < 0.3 ? 1 : 0);
@@ -413,14 +437,20 @@ const CHARGE = .5;        // 閃光が最後まで届いてから爆発するま
 // キー：4 と 3 は前からのまま（保存や BEST の名前に使っている）。3×3×4 は盤の1辺から 6
 const MODES = {
 // BEST は倒した数（2026-12-19 から）。前の「消した数」の BEST は best2 / best3 に残っている
-  6: { AS: 3, AN: 2, atkStep: 3, bossHpMul: 2, bestKey: 'tanbonota.kills6' },       // 3×3 のエリアが 2×2 個（6×6）
-  4: { AS: 4, AN: 2, atkStep: 4, bossHpMul: 1.5, bestKey: 'tanbonota.kills4' },     // 4×4 のエリアが 2×2 個（8×8）
-  3: { AS: 3, AN: 3, atkStep: 5, bossHpMul: 1.5, bestKey: 'tanbonota.kills3' },     // 3×3 のエリアが 3×3 個（9×9、数独の形）
+  6: { AS: 3, AN: 2, hpK: 1, atkStep: 3, bossHpMul: 2, bestKey: 'tanbonota.kills6' },       // 3×3 のエリアが 2×2 個（6×6）
+  4: { AS: 4, AN: 2, hpK: .6, atkStep: 4, bossHpMul: 1.5, bestKey: 'tanbonota.kills4' },     // 4×4 のエリアが 2×2 個（8×8）
+  3: { AS: 3, AN: 3, hpK: .6, atkStep: 5, bossHpMul: 1.5, bestKey: 'tanbonota.kills3' },     // 3×3 のエリアが 3×3 個（9×9、数独の形）
 };
 let mode = +(localStorage.getItem('tanbonota.mode') || 4);
 if (!MODES[mode]) mode = 4;
 let AS = 4, AN = 2, N = 8, NA = 4;
-let grid, pieces, score, player, gameEnded = true, busy = false, best = 0, killsToBoss = 0, bossCount = 0, clears = 0, pendingMenu = false;
+let grid, pieces, score, player, gameEnded = true, busy = false, best = 0, killsToBoss = 0, bossCount = 0, clears = 0, floorNo = 1, floorUp = false, pendingMenu = false;
+// 階の書き方（ここを変えれば全部変わる）
+const floorLabel = n => {
+  const t = n % 100 >= 11 && n % 100 <= 13 ? 'TH' : ({ 1: 'ST', 2: 'ND', 3: 'RD' })[n % 10] || 'TH';
+  return n + t + ' FLOOR';   // 1ST FLOOR, 2ND FLOOR, 3RD FLOOR, 4TH FLOOR … 11TH, 12TH, 13TH, 21ST
+};
+const floorShort = n => n + 'F';   // ゲーム中の上の行は短く
 let cell = 40, gap = 8, tcell = 24;
 const isMon = t => t && typeof t === 'object';
 // 消えるまで見せておくブロックの色（演出が通り過ぎたら消す）
@@ -704,7 +734,7 @@ function render(ghost) {
   // 消える予定のマス：ドラッグ中は置いたときに消えるマス、ふだんは入れ替えでもう揃っているライン・エリア
   setEnergy(ghost ? ghost.clearCells.map(([r, c]) => cellEls[r * N + c]) : pendingEls());
   $('score').textContent = score;
-  $('best').textContent = 'BEST ' + best;
+  $('floor').textContent = floorShort(floorNo - (floorUp ? 1 : 0));   // 演出が終わるまでは前の階のまま
   const bc = $('bossc');
   if (bossOnBoard()) { bc.textContent = 'BOSS!'; bc.classList.add('on'); }
   else { bc.textContent = `BOSS ${Math.min(killsToBoss, BOSS_EVERY)}/${BOSS_EVERY}`; bc.classList.remove('on'); }
@@ -1084,8 +1114,10 @@ function monLines(cl, m, r, c) {
   return [...rows].filter(x => cl.rows.includes(x)).length + [...cols].filter(x => cl.cols.includes(x)).length;
 }
 const monInArea = (cl, r, c) => cl.areas.includes(areaOf(r, c));
-// モンスターへのダメージ：ライン1本ごとに ATK、エリアは 2×ATK
-function damageOf(cl, m, r, c) { return (monLines(cl, m, r, c) + (monInArea(cl, r, c) ? 2 : 0)) * player.atk; }
+// まとめ消しの倍率：1手で消えたライン＋エリアの数（3ラインなら3倍、1エリア＋1ラインなら2倍）
+const comboOf = cl => Math.max(1, cl.rows.length + cl.cols.length + cl.areas.length);
+// モンスターへのダメージ：ライン1本ごとに ATK、エリアは 2×ATK。それに倍率をかける
+function damageOf(cl, m, r, c) { return (monLines(cl, m, r, c) + (monInArea(cl, r, c) ? 2 : 0)) * player.atk * comboOf(cl); }
 function inClears(cl, r, c) {
   return cl.rows.includes(r) || cl.cols.includes(c) || cl.areas.includes(areaOf(r, c));
 }
@@ -1104,6 +1136,7 @@ function hitMon(m, dmg, big, cut) {
     boom(p); SE.cry(m.boss);
     if (m.boss) {
       score += BOSS_SCORE; shake = .7;
+      floorNo++; floorUp = true;   // ボスを倒すと階が上がる（演出は手の終わりに）
       addFloat(p.x, p.y + cell * .4, 'BOSS +' + BOSS_SCORE, '#f0c84a', true);
     } else { killsToBoss++; score++; }
     if (score > best) { best = score; localStorage.setItem(MODES[mode].bestKey, best); }
@@ -1128,6 +1161,8 @@ async function place(i, r0, c0) {
     if (inClears(cl, r, c) && !isMon(t)) { vis.set(r * N + c, COLORS[t]); grid[r][c] = null; }
   }
   render(); renderTray();
+  const combo = comboOf(cl);
+  if (combo >= 2) { addBanner('×' + combo + ' COMBO', '#ffe14d'); SE.combo(combo); }
 
   // ---- 1. ライン消し：DIGRI の剣と同じ閃光が走り、ためて、爆発 ----
   const lines = [...cl.rows.map(r => ({ axis: 'row', i: r, cells: [...Array(N).keys()].map(c => [r, c]) })),
@@ -1142,7 +1177,7 @@ async function place(i, r0, c0) {
         if (isMon(t)) {
           if (!touched.has(t)) {
             const [mr, mc] = monPos(t);
-            touched.set(t, { dmg: monLines(cl, t, mr, mc) * player.atk, axis: ln.axis });
+            touched.set(t, { dmg: monLines(cl, t, mr, mc) * player.atk * combo, axis: ln.axis });
             ln.hasMon = true;
             glows.set(t, { p: monCenter(t, mr, mc), boost: 0, s: t.boss ? 2 * cell : cell });
             SE.touch(ti++);
@@ -1221,7 +1256,7 @@ async function place(i, r0, c0) {
     SE.charge();
     await wait(FLY);
     let kills = 0;
-    for (const m of hits) if (monPos(m) && hitMon(m, 2 * player.atk, true)) kills++;
+    for (const m of hits) if (monPos(m) && hitMon(m, 2 * player.atk * combo, true)) kills++;
     if (hits.length) { shake = Math.max(shake, kills ? .5 : .25); kills ? SE.explode() : SE.hit(); }
     if (toHp) SE.absorb();
     // 体力：最大+1、満タン
@@ -1267,6 +1302,10 @@ async function place(i, r0, c0) {
     }
   }
 
+  // ---- 階が上がる演出 ----
+  if (floorUp && player.hp > 0) await showFloor();
+  floorUp = false;
+
   // ---- 4. 新しいモンスター・ボス（出た手には攻撃しない） ----
   if (player.hp > 0) {
     const sp = maybeSpawn();
@@ -1285,6 +1324,18 @@ async function place(i, r0, c0) {
   busy = false;
   afterChange();
   if (pendingMenu) { pendingMenu = false; showTitle(); }
+}
+
+// 階が上がる演出（全4.6秒）。次の階の文字が止まる頃に上の行の階も変える
+async function showFloor() {
+  const el = $('floorFx');
+  el.querySelector('.fa').textContent = floorLabel(floorNo - 1);
+  el.querySelector('.fb').textContent = floorLabel(floorNo);
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  await wait(1.6); SE.floorUp();
+  await wait(1.05); SE.arrive(); floorUp = false; render();
+  await wait(1.95);
+  el.classList.remove('on');
 }
 
 function afterChange() {
@@ -1422,6 +1473,7 @@ function maybeSpawn() {
 function gameOver() {
   clearSave(mode);
   $('final').textContent = score;
+  $('finalFloor').textContent = floorLabel(floorNo);
   $('over').hidden = false;
   $('retry').focus();
 }
@@ -1441,7 +1493,7 @@ function save() {
     return { id: ids.get(t) };
   }));
   try {
-    localStorage.setItem(SAVE_KEY(mode), JSON.stringify({ v: 2, g, mons, pieces, score, clears, player, killsToBoss, bossCount }));
+    localStorage.setItem(SAVE_KEY(mode), JSON.stringify({ v: 2, g, mons, pieces, score, clears, player, killsToBoss, bossCount, floor: floorNo }));
   } catch (e) {}
 }
 function setMode(m) {
@@ -1452,9 +1504,19 @@ function setMode(m) {
   vis.clear(); glows.clear();
   // 前の盤の演出が残っていたら消す（盤の大きさが変わると位置が合わない）
   for (const a of [slashes, impacts, parts, deaths, floats, orbs, katanas, banners]) a.length = 0;
+  $('floorFx').classList.remove('on');
   energyEls = [];
   gameEnded = false; busy = false; pendingMenu = false;
   $('over').hidden = true;
+}
+// 保存されている階（階がなかった版は倒したボスの数から）
+function savedFloor(m) {
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY(m)));
+    if (d.floor) return d.floor;
+    const bossOut = d.mons.some(o => o.boss);
+    return Math.max(1, (d.bossCount || 0) - (bossOut ? 1 : 0) + 1);
+  } catch (e) { return 1; }
 }
 // 続きから。読めなければ false
 function loadGame(m) {
@@ -1466,6 +1528,7 @@ function loadGame(m) {
   grid = d.g.map(row => row.map(t => (t && typeof t === 'object' ? objs[t.id] : t)));
   pieces = d.pieces; score = d.score; player = d.player; killsToBoss = d.killsToBoss || 0; bossCount = d.bossCount || 0;
   clears = d.v === 2 ? d.clears : d.score;   // 前の版の保存：得点が消した数だった
+  floorNo = d.floor || Math.max(1, bossCount - (bossOnBoard() ? 1 : 0) + 1); floorUp = false;   // 階がなかった版は倒したボスの数から
   layout();
   afterChange();
   return true;
@@ -1475,7 +1538,7 @@ function newGame(m = mode) {
   setMode(m);
   grid = Array.from({ length: N }, () => Array(N).fill(null));
   pieces = [randPiece(), randPiece(), randPiece()];
-  score = 0; killsToBoss = 0; bossCount = 0; clears = 0;
+  score = 0; killsToBoss = 0; bossCount = 0; clears = 0; floorNo = 1; floorUp = false;
   player = { hp: PLAYER_START.hp, maxHp: PLAYER_START.hp, atk: PLAYER_START.atk, def: PLAYER_START.def };
   layout();
   save();
@@ -1676,7 +1739,8 @@ function showTitle() {
     // 続きがあれば CONTINUE / RESTART を選ぶ
     const ch = document.createElement('div');
     ch.className = 'choice';
-    ch.innerHTML = '<span class="cb" data-act="c">CONTINUE</span><span class="cb sub" data-act="r">RESTART</span>';
+    const fl = saved ? savedFloor(m) : 1;
+    ch.innerHTML = `<span class="cb" data-act="c">CONTINUE<small>FROM ${floorShort(fl)}</small></span><span class="cb sub" data-act="r">RESTART</span>`;
     b.appendChild(ch);
     const go = act => {
       audioReset(); SE.start(); $('title').hidden = true;
