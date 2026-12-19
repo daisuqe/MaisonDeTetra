@@ -108,7 +108,7 @@
   #title {
     position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column;
     align-items: center; justify-content: flex-start; gap: 28px; background: #1d2430;
-    padding: 16px 12px 6px; overflow-y: auto;
+    padding: 16px 12px 6px; overflow-y: auto; touch-action: pan-y;
   }
   #title[hidden] { display: none; }
   #title > h1 { margin-top: auto; }   /* 中身は真ん中、著作権は一番下（入らなければスクロール） */
@@ -117,7 +117,7 @@
   /* ヘルプ */
   .ovl { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(10,14,20,.75); padding: 16px; }
   .ovl[hidden] { display: none; }
-  .ovl .hbox { background: #2b3444; border-radius: 12px; padding: 18px 20px; max-width: 460px; width: 100%; max-height: 100%; overflow-y: auto;
+  .ovl .hbox { touch-action: pan-y; background: #2b3444; border-radius: 12px; padding: 18px 20px; max-width: 460px; width: 100%; max-height: 100%; overflow-y: auto;
     display: flex; flex-direction: column; gap: 14px; font-family: system-ui, "Hiragino Sans", "Yu Gothic UI", sans-serif; }
   .ovl h2 { font-size: 20px; margin: 0; }
   #licPage .hbox { max-width: 640px; }
@@ -152,17 +152,17 @@
   #offlineSw[aria-checked="true"]::after { left: 23px; }
   #offlineSw:focus-visible { outline: 3px solid #e8edf4; outline-offset: 2px; }
   #title h1 { font-family: Yodaka, system-ui, sans-serif; font-size: 48px; letter-spacing: .04em; }
-  #modes { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
+  #modes { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
   .mode {
     font: inherit; color: #e8edf4; background: #2b3444; border: 2px solid transparent; border-radius: 12px;
-    padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; cursor: pointer; width: 160px;
+    padding: 12px 8px; display: flex; flex-direction: column; align-items: center; gap: 10px; cursor: pointer; width: 104px;
   }
   .mode.sel { border-color: rgba(232,237,244,.5); }
-  .mode .pic { display: grid; gap: 4px; width: 120px; height: 120px; }
+  .mode .pic { display: grid; gap: 4px; width: 80px; height: 80px; }
   .mode .ar { display: grid; gap: 2px; }
   .mode .ar i { background: #3d4a60; border-radius: 2px; }
   .mode .ar.alt i { background: #4a5873; }
-  .mode .lb { font-size: 22px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .mode .lb { font-size: 20px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .mode .lb small { font-size: 12px; font-weight: 400; opacity: .6; }
   .mode .choice { display: none; flex-direction: column; gap: 8px; width: 100%; }
   .mode.ask .choice { display: flex; }
@@ -222,7 +222,8 @@
       <li>モンスターをふくめて消すとダメージ。ラインは1本につき ATK、エリアは ATK×2。</li>
       <li>縦のラインで ATK+1、横のラインで DEF+1、エリアで体力の最大+1と全回復。</li>
       <li>残ったモンスターは毎手、攻撃力−DEF のダメージを与えてきます。</li>
-      <li>モンスターを8体倒すと、2×2 の大きさのボスが出てきます。倒すと5点。</li>
+      <li>得点は倒した敵の数。ふつうの敵は1点、ボスは10点。</li>
+      <li>モンスターを8体倒すと、2×2 の大きさのボスが出てきます。ボスがいる間は毎手 DEF が1減ります。</li>
       <li>体力が0になるか、どこにも置けなくなるとゲームオーバー。</li>
       <li>途中経過は自動で保存されます。トップで選ぶと CONTINUE で続きから遊べます。</li>
       <li>下のオフラインモードスイッチをオンにすると電波の届かない場所でも遊べます</li>
@@ -326,6 +327,8 @@ const SE = {
   block() { tone(700, .1, 'square', .07, 0, 420); tone(1100, .06, 'square', .05); },
   smith() { [0, .22].forEach(w => { tone(1250, .35, 'square', .09, w); tone(1870, .3, 'square', .05, w); }); },
   enemyAtk() { tone(330, .12, 'square', .08, 0, 660); },
+  drain() { tone(700, .18, 'square', .06, 0, 180); tone(350, .22, 'square', .05, .06, 90); },
+  katana() { tone(3200, .07, 'square', .045, 0, 900); tone(5200, .05, 'square', .03, .01, 2400); tone(160, .14, 'square', .07, .03, 60); },
   shuffle() { tone(300, .25, 'square', .07, 0, 1200); tone(1200, .25, 'square', .05, .12, 300); },
   gameover() { [392, 330, 262, 196].forEach((f, i) => tone(f, .32, 'triangle', .16, i * .24)); tone(98, .9, 'sawtooth', .08, .96, 60); },
   click() { tone(900, .035, 'square', .05); },
@@ -378,20 +381,25 @@ const rotated = p => makePiece(p.type, rotate(p.cells));
 // 数字（調整用）
 // ======================================================================
 const PLAYER_START = { hp: 20, atk: 1, def: 0 };
-// 自分の ATK・DEF はだいたい得点の半分ずつ伸びるので、モンスターもそれに合わせて伸ばす
+// 敵の強さは「消した数」（ライン＋エリア、clears）で決める。得点（倒した数）とは別
+// 自分の ATK・DEF はだいたい消した数の半分ずつ伸びるので、モンスターもそれに合わせて伸ばす
 const monsterHp  = s => 2 + Math.floor(s * 0.6) + rnd(2);
-const monsterAtk = s => 1 + Math.floor(s / 3) + (s >= 10 && Math.random() < 0.3 ? 1 : 0);
+// 攻撃力の伸び方は盤ごと（MODES の atkStep：消した数がいくつで +1 か）。2026-12-19 のシミュレーションで決めた
+const atkStep = () => MODES[mode].atkStep;
+const monsterAtk = s => 1 + Math.floor(s / atkStep()) + (s >= atkStep() * 3 && Math.random() < 0.3 ? 1 : 0);
 const monsterLvl = s => 1 + Math.floor(s / 10);                    // 色が変わる（DIGRI と同じ色の回り方）
 const monsterCap = s => Math.min(6, 1 + Math.floor(s / 8));        // 同時に盤に居られる数
 const spawnRate  = s => Math.min(0.6, 0.2 + s * 0.01);             // 1手ごとに1体出る確率
-// 70点で20%、10点ごとに+5%、最大80%：出る位置を「埋めにくい所」から選ぶ確率
+// 消した数70で20%、10ごとに+5%、最大80%：出る位置を「埋めにくい所」から選ぶ確率
 const HARD_FROM = 70, HARD_START = 0.20, HARD_STEP = 0.05, HARD_MAX = 0.80;
 const hardRate = s => s < HARD_FROM ? 0 : Math.min(HARD_MAX, HARD_START + Math.floor((s - HARD_FROM) / 10) * HARD_STEP);
 // ボス：BOSS_EVERY 体倒すごとに1体。2×2 マス
 const BOSS_EVERY = 8;
-const bossHp  = s => 4 * monsterHp(s) + 6;
-const bossAtk = s => monsterAtk(s) + 2;
-const BOSS_BONUS = 5;                                                // 倒すと得点に足す
+const bossHp  = s => Math.round(MODES[mode].bossHpMul * monsterHp(s)) + 4;
+const bossAtk = s => 1 + Math.floor(s / atkStep()) + 1;
+// 得点：倒した敵の数。ふつうは1点、ボスは BOSS_SCORE 点
+const BOSS_SCORE = 10;
+const BOSS_DEF_DRAIN = 1;                                            // ボスがいる手ごとに DEF をいくつ削るか
 const rnd = n => Math.random() * n | 0;
 const MON_SCALE = 1.4;   // モンスターの体の大きさ（DIGRI の絵の何倍か）。ボスは2×2マスに DIGRI と同じ 1.12 倍
 // 演出の速さ
@@ -402,14 +410,17 @@ const CHARGE = .5;        // 閃光が最後まで届いてから爆発するま
 // 状態
 // ======================================================================
 // 盤の形：AS = エリア1辺のマス数、AN = エリアが1辺に何個並ぶか、N = 盤1辺のマス数
+// キー：4 と 3 は前からのまま（保存や BEST の名前に使っている）。3×3×4 は盤の1辺から 6
 const MODES = {
-  4: { AS: 4, AN: 2, bestKey: 'tanbonota.best2' },     // 4×4 のエリアが 2×2 個（8×8）
-  3: { AS: 3, AN: 3, bestKey: 'tanbonota.best3' },     // 3×3 のエリアが 3×3 個（9×9、数独の形）
+// BEST は倒した数（2026-12-19 から）。前の「消した数」の BEST は best2 / best3 に残っている
+  6: { AS: 3, AN: 2, atkStep: 3, bossHpMul: 2, bestKey: 'tanbonota.kills6' },       // 3×3 のエリアが 2×2 個（6×6）
+  4: { AS: 4, AN: 2, atkStep: 4, bossHpMul: 1.5, bestKey: 'tanbonota.kills4' },     // 4×4 のエリアが 2×2 個（8×8）
+  3: { AS: 3, AN: 3, atkStep: 5, bossHpMul: 1.5, bestKey: 'tanbonota.kills3' },     // 3×3 のエリアが 3×3 個（9×9、数独の形）
 };
 let mode = +(localStorage.getItem('tanbonota.mode') || 4);
 if (!MODES[mode]) mode = 4;
 let AS = 4, AN = 2, N = 8, NA = 4;
-let grid, pieces, score, player, gameEnded = true, busy = false, best = 0, killsToBoss = 0, pendingMenu = false;
+let grid, pieces, score, player, gameEnded = true, busy = false, best = 0, killsToBoss = 0, bossCount = 0, clears = 0, pendingMenu = false;
 let cell = 40, gap = 8, tcell = 24;
 const isMon = t => t && typeof t === 'object';
 // 消えるまで見せておくブロックの色（演出が通り過ぎたら消す）
@@ -474,27 +485,156 @@ function layout() {
 // ======================================================================
 // モンスターの絵（DIGRI の drawEnemy と同じ形・同じ色）
 // ======================================================================
+// ======================================================================
+// ボスのデザイン：土台（体・一つ目・王冠）は同じで、部品を差し替える。
+// 何体目のボスかで決まる（ランダムにしない）。12体目のあとは1体目から繰り返す
+//   horns: small（今の小さい角）/ sheep（ひつじ）/ demon（悪魔）/ none
+//   wings: none / angel（白い天使）/ bat（こうもり）
+//   eye:   normal / reptile（爬虫類：丸に縦線）/ sleepy（眠そう）/ lash（まつ毛）
+//   mouth: zigzag（今のギザギザ）/ fang（2本の牙）
+// ======================================================================
+const BOSS_DESIGNS = [
+  { hue: 317, horns: 'small', wings: 'none',  eye: 'normal',  mouth: 'zigzag' },              // 1 いつものボス
+  { hue: 28,  horns: 'sheep', wings: 'none',  eye: 'sleepy',  mouth: 'zigzag' },              // 2 ひつじの長老
+  { hue: 0,   horns: 'demon', wings: 'bat',   eye: 'normal',  mouth: 'fang' },                // 3 悪魔
+  { hue: 190, horns: 'none',  wings: 'angel', eye: 'lash',    mouth: 'zigzag' },              // 4 天使
+  { hue: 120, horns: 'small', wings: 'bat',   eye: 'reptile', mouth: 'fang' },                // 5 竜
+  { hue: 220, horns: 'small', wings: 'none',  eye: 'sleepy',  mouth: 'zigzag' }, // 6 ねぼすけ
+  { hue: 335, horns: 'sheep', wings: 'angel', eye: 'lash',    mouth: 'zigzag' },              // 7 ひつじの天使
+  { hue: 270, horns: 'demon', wings: 'none',  eye: 'reptile', mouth: 'zigzag' }, // 8 魔王
+  { hue: 45,  horns: 'demon', wings: 'angel', eye: 'normal',  mouth: 'fang' },                // 9 堕天使
+  { hue: 165, horns: 'sheep', wings: 'bat',   eye: 'reptile', mouth: 'fang' },                // 10 ひつじの竜
+  { hue: 250, horns: 'small', wings: 'angel', eye: 'sleepy',  mouth: 'zigzag' }, // 11 眠れる賢者
+  { hue: 300, horns: 'demon', wings: 'bat',   eye: 'lash',    mouth: 'fang' },                // 12 夜の女王
+];
+const bossDesign = t => BOSS_DESIGNS[(t.d || 0) % BOSS_DESIGNS.length];
+const monHue = t => (t.boss && t.d != null ? bossDesign(t).hue : (280 + t.lvl * 37) % 360);
+
+// 羽（体のうしろ）。k = -1 左、1 右
+// low：角もあるボスは、角とぶつからないよう羽を下げる
+function drawWings(g, B, kind, hue, low) {
+  if (kind === 'none') return;
+  g.save(); if (low) g.translate(0, B * (kind === 'angel' ? .13 : .1));
+  B *= kind === 'bat' ? .78 : .54;   // 2×2 のマスから大きくはみ出さない大きさ
+  for (const k of [-1, 1]) {
+    if (kind === 'angel') {
+      // 根元を頭の右上（左は左上）のふちの後ろに置き、上向きに傾ける
+      const R = B / .54, X = v => k * B * (v - .2), Y = v => B * (v + .1);
+      const wing = () => {
+        g.beginPath(); g.moveTo(X(.2), Y(-.1));
+        g.quadraticCurveTo(X(.28), Y(-.36), X(.56), Y(-.4));           // 上のふち：なめらかに反って先へ（短め）
+        g.quadraticCurveTo(X(.64), Y(-.37), X(.56), Y(-.29));          // 1つ目のふくらみ
+        g.quadraticCurveTo(X(.5), Y(-.25), X(.47), Y(-.24));
+        g.quadraticCurveTo(X(.66), Y(-.2), X(.58), Y(-.12));           // 2つ目（下の方は長く）
+        g.quadraticCurveTo(X(.5), Y(-.08), X(.46), Y(-.07));
+        g.quadraticCurveTo(X(.64), Y(-.01), X(.54), Y(.05));           // 3つ目
+        g.quadraticCurveTo(X(.38), Y(.1), X(.24), Y(.05));
+        g.closePath(); g.fill();
+      };
+      g.save(); g.translate(k * R * (low ? .24 : .19), -R * .12); g.rotate(-k * .4);   // 下げたときは少し外側へ
+      g.save(); g.translate(0, B * .025); g.fillStyle = '#c9c3b4'; wing(); g.restore();   // 下の影
+      const gr = g.createLinearGradient(0, -B * .3, 0, B * .15);
+      gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#e6e1d6');
+      g.fillStyle = gr; wing();
+      g.restore();
+    } else if (kind === 'bat') {
+      g.fillStyle = `hsl(${hue},32%,32%)`;
+      g.beginPath(); g.moveTo(k * B * .22, -B * .16); g.lineTo(k * B * .4, -B * .36); g.lineTo(k * B * .62, -B * .3);
+      g.quadraticCurveTo(k * B * .54, -B * .2, k * B * .56, -B * .07);
+      g.quadraticCurveTo(k * B * .47, -B * .12, k * B * .42, -B * .01);
+      g.quadraticCurveTo(k * B * .34, -B * .07, k * B * .26, B * .03);
+      g.closePath(); g.fill();
+    }
+  }
+  g.restore();
+}
+// 角。small と demon は体のうしろ、sheep は体の前（front で呼び分け）
+function drawHorns(g, B, kind, front) {
+  if (kind === 'small' && !front) {
+    g.fillStyle = '#d8cfb8';
+    g.beginPath(); g.moveTo(-B*.2, -B*.18); g.lineTo(-B*.3, -B*.38); g.lineTo(-B*.08, -B*.24); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(B*.2, -B*.18); g.lineTo(B*.3, -B*.38); g.lineTo(B*.08, -B*.24); g.closePath(); g.fill();
+  } else if (kind === 'demon' && !front) {
+    g.fillStyle = '#b8434d';
+    for (const k of [-1, 1]) {
+      const X = v => k * B * v * .88;   // 少し内側へ
+      g.beginPath(); g.moveTo(X(.06), -B * .19);
+      g.bezierCurveTo(X(.36), -B * .15, X(.48), -B * .32, X(.33), -B * .52);   // 外のふち：横へ出て、くるんと上へ
+      g.bezierCurveTo(X(.37), -B * .36, X(.28), -B * .3, X(.1), -B * .31);    // 内のふち：根元へ戻る
+      g.closePath(); g.fill();
+    }
+  } else if (kind === 'sheep' && front) {
+    for (const k of [-1, 1]) {
+      const x = k * B * .29, y = -B * .19;
+      g.fillStyle = '#d8cfb8'; g.strokeStyle = '#9c927a'; g.lineWidth = B * .02; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(k * B * .1, -B * .26); g.quadraticCurveTo(k * B * .22, -B * .36, x + k * B * .06, y - B * .1); g.lineTo(x, y); g.closePath(); g.fill();
+      g.beginPath(); g.arc(x, y, B * .115, 0, 7); g.fill();
+      g.beginPath(); g.arc(x, y, B * .07, k > 0 ? 0 : Math.PI, k > 0 ? Math.PI * 1.6 : Math.PI * 2.6, k < 0); g.stroke();
+      g.beginPath(); g.arc(x, y, B * .03, 0, 7); g.stroke();
+    }
+  }
+}
+// 目（生きているとき）
+function drawEye(g, B, kind, body) {
+  if (kind === 'reptile') {
+    g.beginPath(); g.ellipse(0, -B*.06, B*.12, B*.1, 0, 0, 7); g.fillStyle = '#e6cf3a'; g.fill();
+    g.beginPath(); g.ellipse(0, -B*.06, B*.022, B*.085, 0, 0, 7); g.fillStyle = '#111'; g.fill();
+    return;
+  }
+  g.beginPath(); g.ellipse(0, -B*.06, B*.12, B*.1, 0, 0, 7); g.fillStyle = '#f4ecd2'; g.fill();
+  if (kind === 'sleepy') {
+    g.beginPath(); g.arc(0, -B*.02, B*.05, 0, 7); g.fillStyle = '#e33'; g.fill();
+    // まぶた：上半分を体の色でおおう
+    g.save(); g.beginPath(); g.ellipse(0, -B*.06, B*.125, B*.105, 0, 0, 7); g.clip();
+    g.fillStyle = body; g.fillRect(-B*.15, -B*.2, B*.3, B*.12); g.restore();
+    return;
+  }
+  g.beginPath(); g.arc(0, -B*.05, B*.05, 0, 7); g.fillStyle = '#e33'; g.fill();
+  if (kind === 'lash') {
+    g.strokeStyle = '#1a1020'; g.lineWidth = B * .022; g.lineCap = 'round';
+    g.beginPath(); g.ellipse(0, -B*.06, B*.12, B*.1, 0, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+    for (const a of [-2.45, -1.83, -1.31, -.69]) {
+      const x = Math.cos(a) * B * .12, y = -B*.06 + Math.sin(a) * B * .1;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x * 1.3, -B*.06 + Math.sin(a) * B * .145); g.stroke();
+    }
+  }
+}
+function drawMouth(g, B, kind) {
+  g.strokeStyle = '#1a1020'; g.lineWidth = B*.03; g.lineCap = 'round';
+  if (kind === 'fang') {   // 両端に大きな牙（口はもとのギザギザ）
+    g.fillStyle = '#fff';
+    for (const k of [-1, 1]) {
+      g.beginPath(); g.moveTo(k * B * .062, B * .139); g.lineTo(k * B * .136, B * .09); g.lineTo(k * B * .13, B * .213); g.closePath(); g.fill();
+    }
+  }
+  g.beginPath(); g.moveTo(-B*.12, B*.1); g.lineTo(-B*.06, B*.14); g.lineTo(0, B*.1); g.lineTo(B*.06, B*.14); g.lineTo(B*.12, B*.1); g.stroke();
+}
+
 // s はモンスターが占める大きさ（ふつうは1マス、ボスは2マス分）
 function drawEnemy(g, t, cxp, cyp, s, doomed, noNum) {
   const B = s * (t.boss ? 1.12 : MON_SCALE);
   g.save(); g.translate(cxp, cyp - B * .04);
-  const hue = (280 + t.lvl * 37) % 360, body = t.boss ? `hsl(${hue},60%,54%)` : `hsl(${hue},48%,50%)`;
-  g.fillStyle = '#d8cfb8';
-  g.beginPath(); g.moveTo(-B*.2, -B*.18); g.lineTo(-B*.3, -B*.38); g.lineTo(-B*.08, -B*.24); g.closePath(); g.fill();
-  g.beginPath(); g.moveTo(B*.2, -B*.18); g.lineTo(B*.3, -B*.38); g.lineTo(B*.08, -B*.24); g.closePath(); g.fill();
+  const hue = monHue(t), body = t.boss ? `hsl(${hue},60%,54%)` : `hsl(${hue},48%,50%)`;
+  const D = t.boss ? bossDesign(t) : null;
+  if (D) drawWings(g, B, D.wings, hue, D.horns !== 'none');
+  drawHorns(g, B, D ? D.horns : 'small', false);
   g.beginPath(); g.moveTo(-B*.3, B*.2); g.quadraticCurveTo(-B*.34, -B*.28, 0, -B*.28); g.quadraticCurveTo(B*.34, -B*.28, B*.3, B*.2);
   for (let i = 0; i < 4; i++) { const x0 = B*.3 - i*B*.15; g.quadraticCurveTo(x0 - B*.075, B*.32, x0 - B*.15, B*.2); }
   g.closePath(); g.fillStyle = body; g.fill();
-  g.beginPath(); g.ellipse(0, -B*.06, B*.12, B*.1, 0, 0, 7); g.fillStyle = '#f4ecd2'; g.fill();
+  if (D) drawHorns(g, B, D.horns, true);
   if (t.dead) {
+    g.beginPath(); g.ellipse(0, -B*.06, B*.12, B*.1, 0, 0, 7); g.fillStyle = '#f4ecd2'; g.fill();
     g.strokeStyle = '#222'; g.lineWidth = B*.035; g.lineCap = 'round';
     g.beginPath(); g.moveTo(-B*.06, -B*.11); g.lineTo(B*.06, B*.01); g.moveTo(B*.06, -B*.11); g.lineTo(-B*.06, B*.01); g.stroke();
-  } else { g.beginPath(); g.arc(0, -B*.05, B*.05, 0, 7); g.fillStyle = t.boss ? '#e33' : '#222'; g.fill(); }
-  g.strokeStyle = '#1a1020'; g.lineWidth = B*.03; g.beginPath();
-  g.moveTo(-B*.12, B*.1); g.lineTo(-B*.06, B*.14); g.lineTo(0, B*.1); g.lineTo(B*.06, B*.14); g.lineTo(B*.12, B*.1); g.stroke();
+  } else if (D) drawEye(g, B, D.eye, body);
+  else {
+    g.beginPath(); g.ellipse(0, -B*.06, B*.12, B*.1, 0, 0, 7); g.fillStyle = '#f4ecd2'; g.fill();
+    g.beginPath(); g.arc(0, -B*.05, B*.05, 0, 7); g.fillStyle = '#222'; g.fill();
+  }
+  drawMouth(g, B, D ? D.mouth : 'zigzag');
   if (t.boss) {   // 王冠（DIGRI のボスと同じ）
-    g.fillStyle = '#f0c84a'; g.beginPath(); g.moveTo(-B*.14, -B*.3); g.lineTo(-B*.14, -B*.42); g.lineTo(-B*.07, -B*.35); g.lineTo(0, -B*.45);
-    g.lineTo(B*.07, -B*.35); g.lineTo(B*.14, -B*.42); g.lineTo(B*.14, -B*.3); g.closePath(); g.fill();
+    g.fillStyle = '#f0c84a'; g.beginPath(); g.moveTo(-B*.14, -B*.265); g.lineTo(-B*.14, -B*.385); g.lineTo(-B*.07, -B*.315); g.lineTo(0, -B*.415);
+    g.lineTo(B*.07, -B*.315); g.lineTo(B*.14, -B*.385); g.lineTo(B*.14, -B*.265); g.closePath(); g.fill();
   }
   g.restore();
   if (noNum) return;
@@ -560,14 +700,28 @@ function render(ghost) {
       el.style.background = COLORS[ghost.type];
     }
     for (const [r, c] of ghost.hitMons) cellEls[r * N + c].classList.add('hit');
-    for (const [r, c] of ghost.clearCells) cellEls[r * N + c].classList.add('clr');
   }
+  // 消える予定のマス：ドラッグ中は置いたときに消えるマス、ふだんは入れ替えでもう揃っているライン・エリア
+  setEnergy(ghost ? ghost.clearCells.map(([r, c]) => cellEls[r * N + c]) : pendingEls());
   $('score').textContent = score;
   $('best').textContent = 'BEST ' + best;
   const bc = $('bossc');
   if (bossOnBoard()) { bc.textContent = 'BOSS!'; bc.classList.add('on'); }
   else { bc.textContent = `BOSS ${Math.min(killsToBoss, BOSS_EVERY)}/${BOSS_EVERY}`; bc.classList.remove('on'); }
   renderStats();
+}
+
+function pendingEls() {
+  const out = [];
+  if (busy || gameEnded) return out;
+  const cl = findClears(grid);
+  if (cl.any) for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (inClears(cl, r, c)) out.push(cellEls[r * N + c]);
+  return out;
+}
+function setEnergy(els) {
+  const set = new Set(els);
+  for (const el of cellEls) el.classList.toggle('clr', set.has(el));
+  energyEls = els;
 }
 
 function renderStats() {
@@ -633,6 +787,8 @@ function popBlock(r, c, color, delay = 0) {
 const fxc = $('fxc'), fctx = fxc.getContext('2d');
 let FW = 0, FH = 0, FDPR = 1, shake = 0;
 const slashes = [], impacts = [], parts = [], deaths = [], floats = [], orbs = [], glows = new Map();
+const katanas = [];          // 刀の一閃（ラインで敵を斬ったとき）
+let energyEls = [];          // 消える予定のマス（光と四角い粒が湧き出る）
 function fxResize() {
   FDPR = window.devicePixelRatio || 1; FW = innerWidth; FH = innerHeight;
   fxc.width = FW * FDPR; fxc.height = FH * FDPR;
@@ -660,7 +816,7 @@ function spark(p, big) {
 function boom(p) { impacts.push({ x: p.x, y: p.y, age: 0, big: true, boom: true }); spark(p, true); }
 // 撃破の粒（DIGRI の burst。big は金色の大爆発）
 function burst(d) {
-  const cs = cell, sc = { x: d.x, y: d.y }, hue = (280 + d.t.lvl * 37) % 360;
+  const cs = cell, sc = { x: d.x, y: d.y }, hue = monHue(d.t);
   if (d.big) {
     const cols = ['#ffd23a', '#ffe680', '#fff6c8', '#ffb020', '#ffd23a', `hsl(${hue},55%,62%)`];
     for (let i = 0; i < (d.t.boss ? 135 : 90); i++) {
@@ -677,7 +833,13 @@ function burst(d) {
       s: cs * (.08 + Math.random() * .11), c: cols[i % cols.length], life: 0, max: .55 + Math.random() * .4, r: Math.random() * 6, vr: (Math.random() - .5) * 14 });
   }
 }
-function addFloat(x, y, text, color, big) { floats.push({ x, y, text, color, life: 1, big }); }
+function addFloat(x, y, text, color, big, size) { floats.push({ x, y, text, color, life: 1, big, size }); }
+// 自分に起きたこと（HP -3、DEF -1、ATK +1 など）を盤の下に大きく出す。同時に出たものは下へ並べる
+const banners = [];
+function addBanner(text, color) {
+  const slot = banners.filter(b => b.age < .9).length;
+  banners.push({ text, color, age: 0, slot });
+}
 // 光を当てている敵（DIGRI の glowCell）
 function glowAt(g, p, now, b, cs = cell) {
   const k = Math.min(1, .55 + .25 * Math.sin(now / 1000 * Math.PI * 2 * 6) + .45 * b);
@@ -700,12 +862,71 @@ function frame(now) {
   // 撃破：倒れた顔で少し震えて白く光り、はじける
   for (let i = deaths.length - 1; i >= 0; i--) {
     const d = deaths[i]; d.age += dt;
-    if (d.age < .35) {
+    if (d.cut && d.age < .5) {
+      // 刀で斬られた：切り口で2つに分かれて、互い違いにずれる
+      const ds = d.s || cs, k = Math.min(1, d.age / .5), e = 1 - (1 - k) * (1 - k), H = ds * 1.2;
+      const sl = ds * .32 * e, sp = ds * .1 * e;
+      g.save(); g.globalAlpha = 1 - Math.max(0, k - .7) / .3;
+      for (const side of [-1, 1]) {
+        g.save(); g.beginPath();
+        if (d.cut === 'row') { g.rect(d.x - H, side < 0 ? d.y - H : d.y, 2 * H, H); g.clip(); g.translate(-side * sl, side * sp); }
+        else { g.rect(side < 0 ? d.x - H : d.x, d.y - H, H, 2 * H); g.clip(); g.translate(side * sp, side * sl); }
+        drawEnemy(g, d.t, d.x, d.y, ds, false, true);
+        g.restore();
+      }
+      if (d.age < .12) { g.globalAlpha = 1 - d.age / .12; rr(g, d.x - ds / 2 + 3, d.y - ds / 2 + 3, ds - 6, ds - 6, ds * .14); g.fillStyle = '#fff'; g.fill(); }
+      g.restore();
+    } else if (!d.cut && d.age < .35) {
       const j = (Math.random() - .5) * cs * .08;
       const ds = d.s || cs;
       drawEnemy(g, d.t, d.x + j, d.y, ds, false, true);
       if (d.age < .15) { g.globalAlpha = 1 - d.age / .15; rr(g, d.x - ds / 2 + 3, d.y - ds / 2 + 3, ds - 6, ds - 6, ds * .14); g.fillStyle = '#fff'; g.fill(); g.globalAlpha = 1; }
     } else { burst(d); deaths.splice(i, 1); }
+  }
+  // 消える予定のマス：光が脈打ち、四角い粒がどんどん湧き上がる
+  if (energyEls.length && $('title').hidden) {
+    const pulse = .5 + .5 * Math.sin(now / 1000 * Math.PI * 2 * 2.2);
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (const el of energyEls) {
+      const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, R = r.width * (.85 + .2 * pulse);
+      const grd = g.createRadialGradient(x, y, 0, x, y, R);
+      grd.addColorStop(0, `rgba(255,240,170,${.30 + .18 * pulse})`); grd.addColorStop(.55, `rgba(255,190,40,${.14 + .10 * pulse})`); grd.addColorStop(1, 'rgba(255,170,0,0)');
+      g.fillStyle = grd; g.fillRect(x - R, y - R, 2 * R, 2 * R);
+      // 粒：1マスにつき1秒に12個ほど。昇らずに、その場からまわりへふわっと散って消える
+      let n = 12 * dt; while (n > 0) { if (Math.random() < n) {
+        const big = Math.random() < .25;
+        const a = Math.random() * Math.PI * 2, sp = cs * (.3 + Math.random() * .7);
+        parts.push({ x: r.left + Math.random() * r.width, y: r.top + Math.random() * r.height,
+          vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 0, drag: 2.5,
+          s: cs * (big ? .12 + Math.random() * .06 : .05 + Math.random() * .06), c: ['#fff8d8', '#ffe680', '#ffd23a', '#ffffff', '#ffb020'][Math.random() * 5 | 0],
+          life: 0, max: .5 + Math.random() * .5, r: Math.random() * 6, vr: (Math.random() - .5) * 8, add: true }); } n -= 1; }
+    }
+    g.restore();
+  }
+  // 刀の一閃：ラインの端から端まで一瞬で走る細い光。真ん中が太く両端が尖る
+  for (let i = katanas.length - 1; i >= 0; i--) {
+    const k = katanas[i]; k.age += dt;
+    const SW = .07, T = .55;
+    if (k.age >= T) { katanas.splice(i, 1); continue; }
+    const head = Math.min(1, k.age / SW), fade = Math.max(0, (k.age - SW) / (T - SW));
+    const ax = k.x1 - k.x0, ay = k.y1 - k.y0, L = Math.hypot(ax, ay), nx = -ay / L, ny = ax / L;
+    const W = cs * .2 * (1 - fade * .85);
+    const shape = (w) => {
+      g.beginPath(); const M = 24;
+      for (let j = 0; j <= M; j++) { const t = head * j / M, ww = w * Math.sin(Math.PI * t); g.lineTo(k.x0 + ax * t + nx * ww, k.y0 + ay * t + ny * ww); }
+      for (let j = M; j >= 0; j--) { const t = head * j / M, ww = w * Math.sin(Math.PI * t) * .35; g.lineTo(k.x0 + ax * t - nx * ww, k.y0 + ay * t - ny * ww); }
+      g.closePath(); g.fill();
+    };
+    g.save(); g.globalCompositeOperation = 'lighter';
+    // 斬った瞬間：ラインの帯が白く光る
+    if (k.age < .2) {
+      g.globalAlpha = (1 - k.age / .2) * .55; g.fillStyle = '#e8fbff';
+      if (k.axis === 'row') g.fillRect(k.bx0, k.y0 - cs / 2, k.bx1 - k.bx0, cs); else g.fillRect(k.x0 - cs / 2, k.by0, cs, k.by1 - k.by0);
+    }
+    g.globalAlpha = 1 - fade; g.shadowColor = '#8fe6ff'; g.shadowBlur = cs * .9;
+    g.fillStyle = 'rgba(120,220,255,.55)'; shape(W * 2.2);
+    g.shadowBlur = cs * .35; g.fillStyle = '#ffffff'; shape(W);
+    g.restore();
   }
   // 剣の閃光：ラインに沿って光の筋が走る
   for (let i = slashes.length - 1; i >= 0; i--) {
@@ -771,7 +992,7 @@ function frame(now) {
     q.vy += cs * (q.g ?? 9) * dt;
     if (q.drag) { const k = Math.max(0, 1 - q.drag * dt); q.vx *= k; q.vy *= k; }
     q.x += q.vx * dt; q.y += q.vy * dt; q.r += q.vr * dt;
-    g.save(); g.globalAlpha = Math.min(1, (1 - q.life / q.max) * 1.6); g.translate(q.x, q.y); g.rotate(q.r);
+    g.save(); g.globalAlpha = Math.min(1, (1 - q.life / q.max) * 1.6); if (q.add) g.globalCompositeOperation = 'lighter'; g.translate(q.x, q.y); g.rotate(q.r);
     g.fillStyle = q.c; g.fillRect(-q.s / 2, -q.s / 2, q.s, q.s); g.restore();
   }
   // 浮かぶ数字
@@ -779,9 +1000,26 @@ function frame(now) {
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i]; f.life -= dt * .8; if (f.life <= 0) { floats.splice(i, 1); continue; }
     g.globalAlpha = Math.min(1, f.life * 1.5);
-    const fs = f.big ? cs * .62 : cs * .45; g.font = `bold ${fs}px Yodaka,system-ui,sans-serif`;
+    const fs = f.size ? f.size : f.big ? cs * .62 : cs * .45; g.font = `bold ${fs}px Yodaka,system-ui,sans-serif`;
     const Y = f.y - (1 - f.life) * cs * .8;
     g.lineWidth = 4; g.strokeStyle = '#000'; g.strokeText(f.text, f.x, Y); g.fillStyle = f.color; g.fillText(f.text, f.x, Y);
+  }
+  // 大きな文字（自分の変化）
+  if (banners.length) {
+    // 盤の下（ミノの並ぶ所）に出す：盤の上の演出を隠さない
+    const br = trayEl.getBoundingClientRect(), fs = Math.max(34, cell * 1.05);
+    g.font = `bold ${fs}px Yodaka,system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    for (let i = banners.length - 1; i >= 0; i--) {
+      const b = banners[i]; b.age += dt;
+      const T = 1.25; if (b.age >= T) { banners.splice(i, 1); continue; }
+      const pop = b.age < .14 ? 1.6 - .6 * (b.age / .14) : 1;
+      const out = Math.max(0, (b.age - .85) / (T - .85));
+      const x = br.left + br.width / 2, y = br.top + fs * .7 + b.slot * fs * 1.1 - out * fs * .8;
+      g.save(); g.globalAlpha = 1 - out; g.translate(x, y); g.scale(pop, pop);
+      g.lineWidth = fs * .16; g.strokeStyle = '#000'; g.strokeText(b.text, 0, 0);
+      g.shadowColor = b.color; g.shadowBlur = fs * .35; g.fillStyle = b.color; g.fillText(b.text, 0, 0);
+      g.restore();
+    }
   }
   g.globalAlpha = 1;
   if (AC && !document.hidden) {
@@ -854,20 +1092,21 @@ function inClears(cl, r, c) {
 const monHit = (cl, m, r, c) => monCells(m, r, c).some(([a, b]) => inClears(cl, a, b));
 
 // 当てる。倒れたら true
-function hitMon(m, dmg, big) {
+function hitMon(m, dmg, big, cut) {
   const pos = monPos(m); if (!pos) return false;
   const [r, c] = pos, p = monCenter(m, r, c);
   glows.delete(m);
   m.hp -= dmg;
-  addFloat(p.x, p.y - cell * .3, '-' + dmg, '#ffb35c', true);
+  addFloat(p.x, p.y - cell * .3, String(dmg), '#ffe14a', true, cell * (m.boss ? 1.4 : 1));
   if (m.hp <= 0) {
     for (const [a, b] of monCells(m, r, c)) grid[a][b] = null;
-    deaths.push({ t: Object.assign({}, m, { dead: true }), x: p.x, y: p.y, age: 0, big, s: m.boss ? 2 * cell : cell });
+    deaths.push({ t: Object.assign({}, m, { dead: true }), x: p.x, y: p.y, age: 0, big, cut, s: m.boss ? 2 * cell : cell });
     boom(p); SE.cry(m.boss);
     if (m.boss) {
-      score += BOSS_BONUS; shake = .7;
-      addFloat(p.x, p.y + cell * .4, 'BOSS +' + BOSS_BONUS, '#f0c84a', true);
-    } else killsToBoss++;
+      score += BOSS_SCORE; shake = .7;
+      addFloat(p.x, p.y + cell * .4, 'BOSS +' + BOSS_SCORE, '#f0c84a', true);
+    } else { killsToBoss++; score++; }
+    if (score > best) { best = score; localStorage.setItem(MODES[mode].bestKey, best); }
     return true;
   }
   spark(p, true);
@@ -891,8 +1130,8 @@ async function place(i, r0, c0) {
   render(); renderTray();
 
   // ---- 1. ライン消し：DIGRI の剣と同じ閃光が走り、ためて、爆発 ----
-  const lines = [...cl.rows.map(r => ({ cells: [...Array(N).keys()].map(c => [r, c]) })),
-                 ...cl.cols.map(c => ({ cells: [...Array(N).keys()].map(r => [r, c]) }))];
+  const lines = [...cl.rows.map(r => ({ axis: 'row', i: r, cells: [...Array(N).keys()].map(c => [r, c]) })),
+                 ...cl.cols.map(c => ({ axis: 'col', i: c, cells: [...Array(N).keys()].map(r => [r, c]) }))];
   if (lines.length) {
     const touched = new Map();   // モンスター → 当てるダメージ
     let ti = 0;
@@ -903,7 +1142,8 @@ async function place(i, r0, c0) {
         if (isMon(t)) {
           if (!touched.has(t)) {
             const [mr, mc] = monPos(t);
-            touched.set(t, monLines(cl, t, mr, mc) * player.atk);
+            touched.set(t, { dmg: monLines(cl, t, mr, mc) * player.atk, axis: ln.axis });
+            ln.hasMon = true;
             glows.set(t, { p: monCenter(t, mr, mc), boost: 0, s: t.boss ? 2 * cell : cell });
             SE.touch(ti++);
           }
@@ -923,19 +1163,28 @@ async function place(i, r0, c0) {
         for (const [m] of touched) if (glows.has(m)) glows.get(m).boost = k;
         await wait(1 / 60);
       }
+      // 刀：敵のいるラインを端から端まで一閃し、それから当たる
+      const b = boardEl.getBoundingClientRect(), ext = cell * .7;
+      for (const ln of lines) if (ln.hasMon) {
+        const p0 = cellScreen(ln.axis === 'row' ? ln.i : 0, ln.axis === 'row' ? 0 : ln.i);
+        if (ln.axis === 'row') katanas.push({ axis: 'row', age: 0, x0: b.left - ext, y0: p0.y, x1: b.right + ext, y1: p0.y, bx0: b.left, bx1: b.right });
+        else katanas.push({ axis: 'col', age: 0, x0: p0.x, y0: b.top - ext, x1: p0.x, y1: b.bottom + ext, by0: b.top, by1: b.bottom });
+      }
+      SE.katana();
+      await wait(.07);
       let kills = 0;
-      for (const [m, dmg] of touched) if (hitMon(m, dmg, false)) kills++;
+      for (const [m, o] of touched) if (hitMon(m, o.dmg, false, o.axis)) kills++;
       shake = Math.max(shake, kills ? .45 : .2); kills ? SE.explode() : SE.hit();
       render();
     }
     // 自分が育つ：縦は ATK、横は DEF
     if (cl.cols.length) {
       player.atk += cl.cols.length; bump('atk'); SE.smith();
-      const q = elCenter('atk'); addFloat(q.x, q.y - 26, '+' + cl.cols.length, '#ffb35c', true);
+      addBanner('ATK +' + cl.cols.length, '#ffb35c');
     }
     if (cl.rows.length) {
       player.def += cl.rows.length; bump('def'); SE.shield();
-      const q = elCenter('def'); addFloat(q.x, q.y - 26, '+' + cl.rows.length, '#6fa8ff', true);
+      addBanner('DEF +' + cl.rows.length, '#6fa8ff');
     }
     renderStats();
     await wait(touched.size ? .45 : .25);
@@ -978,14 +1227,13 @@ async function place(i, r0, c0) {
     // 体力：最大+1、満タン
     player.maxHp += cl.areas.length; player.hp = player.maxHp;
     bump('hpbar'); SE.potion();
-    const q = elCenter('hpbar'); addFloat(q.x, q.y - 30, 'MAX +' + cl.areas.length, '#7fe08a', true);
+    addBanner('MAX HP +' + cl.areas.length, '#7fe08a');
     render();
     await wait(.45);
   }
 
   // 得点
-  score += cl.rows.length + cl.cols.length + cl.areas.length;
-  if (score > best) { best = score; localStorage.setItem(MODES[mode].bestKey, best); }
+  clears += cl.rows.length + cl.cols.length + cl.areas.length;
   vis.clear();
   render();
 
@@ -1001,14 +1249,22 @@ async function place(i, r0, c0) {
     if (taken > 0) {
       player.hp -= taken;
       bump('hpbar', 'hurt'); SE.hurt();
-      const q = elCenter('hpbar'); addFloat(q.x, q.y - 30, '-' + taken, '#ff6b6b', true);
+      addBanner('HP -' + taken, '#ff4d4d');
     } else {
       SE.block();
-      const q = elCenter('def'); addFloat(q.x, q.y - 26, 'BLOCK', '#6fa8ff', false);
+      addBanner('BLOCK', '#6fa8ff');
     }
     renderStats();
     await wait(.3);
     for (const o of attackers) cellEls[o.r * N + o.c].classList.remove('atk');
+    // ボスがいる手は、DEF を1削る（0より下にはならない）
+    if (player.hp > 0 && player.def > 0 && attackers.some(o => o.m.boss)) {
+      player.def -= BOSS_DEF_DRAIN; if (player.def < 0) player.def = 0;
+      bump('def', 'hurt'); SE.drain();
+      addBanner('DEF -' + BOSS_DEF_DRAIN, '#ff4d4d');
+      renderStats();
+      await wait(.3);
+    }
   }
 
   // ---- 4. 新しいモンスター・ボス（出た手には攻撃しない） ----
@@ -1139,7 +1395,7 @@ function bossCandidates() {
   }
   return out;
 }
-const pickSpot = cands => (Math.random() < hardRate(score) ? cands.reduce((a, b) => (b.hard > a.hard ? b : a)) : cands[rnd(cands.length)]);
+const pickSpot = cands => (Math.random() < hardRate(clears) ? cands.reduce((a, b) => (b.hard > a.hard ? b : a)) : cands[rnd(cands.length)]);
 // 出たら {r, c, boss} を返す
 function maybeSpawn() {
   // ボス：BOSS_EVERY 体倒したら（盤にボスがいないとき）。場所がなければ次の手に持ち越し
@@ -1147,18 +1403,19 @@ function maybeSpawn() {
     const bc = bossCandidates();
     if (bc.length) {
       const pick = pickSpot(bc);
-      const b = { m: 1, boss: true, hp: bossHp(score), atk: bossAtk(score), lvl: monsterLvl(score) };
+      const b = { m: 1, boss: true, d: bossCount % BOSS_DESIGNS.length, hp: bossHp(clears), atk: bossAtk(clears), lvl: monsterLvl(clears) };
+      bossCount++;
       for (const [r, c] of monCells(b, pick.r, pick.c)) grid[r][c] = b;
       killsToBoss = 0;
       return { r: pick.r, c: pick.c, boss: true };
     }
   }
-  if (monsters().filter(o => !o.m.boss).length >= monsterCap(score)) return null;
-  if (Math.random() >= spawnRate(score)) return null;
+  if (monsters().filter(o => !o.m.boss).length >= monsterCap(clears)) return null;
+  if (Math.random() >= spawnRate(clears)) return null;
   const cands = spawnCandidates();
   if (!cands.length) return null;
   const pick = pickSpot(cands);
-  grid[pick.r][pick.c] = { m: 1, hp: monsterHp(score), atk: monsterAtk(score), lvl: monsterLvl(score) };
+  grid[pick.r][pick.c] = { m: 1, hp: monsterHp(clears), atk: monsterAtk(clears), lvl: monsterLvl(clears) };
   return { r: pick.r, c: pick.c, boss: false };
 }
 
@@ -1180,11 +1437,11 @@ function save() {
   const mons = [], ids = new Map();
   const g = grid.map(row => row.map(t => {
     if (!isMon(t)) return t;
-    if (!ids.has(t)) { ids.set(t, mons.length); mons.push({ hp: t.hp, atk: t.atk, lvl: t.lvl, boss: !!t.boss }); }
+    if (!ids.has(t)) { ids.set(t, mons.length); mons.push({ hp: t.hp, atk: t.atk, lvl: t.lvl, boss: !!t.boss, d: t.d }); }
     return { id: ids.get(t) };
   }));
   try {
-    localStorage.setItem(SAVE_KEY(mode), JSON.stringify({ v: 1, g, mons, pieces, score, player, killsToBoss }));
+    localStorage.setItem(SAVE_KEY(mode), JSON.stringify({ v: 2, g, mons, pieces, score, clears, player, killsToBoss, bossCount }));
   } catch (e) {}
 }
 function setMode(m) {
@@ -1194,7 +1451,8 @@ function setMode(m) {
   buildBoard(); buildPlacements();
   vis.clear(); glows.clear();
   // 前の盤の演出が残っていたら消す（盤の大きさが変わると位置が合わない）
-  for (const a of [slashes, impacts, parts, deaths, floats, orbs]) a.length = 0;
+  for (const a of [slashes, impacts, parts, deaths, floats, orbs, katanas, banners]) a.length = 0;
+  energyEls = [];
   gameEnded = false; busy = false; pendingMenu = false;
   $('over').hidden = true;
 }
@@ -1202,11 +1460,12 @@ function setMode(m) {
 function loadGame(m) {
   let d;
   try { d = JSON.parse(localStorage.getItem(SAVE_KEY(m))); } catch (e) { d = null; }
-  if (!d || d.v !== 1) return false;
+  if (!d || (d.v !== 1 && d.v !== 2)) return false;
   setMode(m);
   const objs = d.mons.map(o => Object.assign({ m: 1 }, o, { boss: o.boss || undefined }));
   grid = d.g.map(row => row.map(t => (t && typeof t === 'object' ? objs[t.id] : t)));
-  pieces = d.pieces; score = d.score; player = d.player; killsToBoss = d.killsToBoss || 0;
+  pieces = d.pieces; score = d.score; player = d.player; killsToBoss = d.killsToBoss || 0; bossCount = d.bossCount || 0;
+  clears = d.v === 2 ? d.clears : d.score;   // 前の版の保存：得点が消した数だった
   layout();
   afterChange();
   return true;
@@ -1216,7 +1475,7 @@ function newGame(m = mode) {
   setMode(m);
   grid = Array.from({ length: N }, () => Array(N).fill(null));
   pieces = [randPiece(), randPiece(), randPiece()];
-  score = 0; killsToBoss = 0;
+  score = 0; killsToBoss = 0; bossCount = 0; clears = 0;
   player = { hp: PLAYER_START.hp, maxHp: PLAYER_START.hp, atk: PLAYER_START.atk, def: PLAYER_START.def };
   layout();
   save();
@@ -1318,13 +1577,28 @@ boardEl.addEventListener('pointerdown', e => {
   adrag = { a: areaOf(r, c), id: e.pointerId, x0: e.clientX, y0: e.clientY, target: -1, d: 0, axis: 'x', busy: false };
 });
 
+function areaPreview() {
+  if (!adrag || adrag.target < 0 || Math.abs(adrag.d) <= cell * 0.6) { setEnergy(pendingEls()); return; }
+  const a = adrag.a, t = adrag.target, g = grid.map(row => row.slice());
+  const ar = areaR0(a), ac2 = areaC0(a), br = areaR0(t), bc = areaC0(t);
+  for (let r = 0; r < AS; r++) for (let c = 0; c < AS; c++) { const x = g[ar + r][ac2 + c]; g[ar + r][ac2 + c] = g[br + r][bc + c]; g[br + r][bc + c] = x; }
+  const cl = findClears(g), els = [];
+  if (cl.any) for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (inClears(cl, r, c)) {
+    // 入れ替え後の (r, c) に来るマスの、今の要素
+    let sr = r, sc = c; const k = areaOf(r, c);
+    if (k === a) { sr = br + r - ar; sc = bc + c - ac2; } else if (k === t) { sr = ar + r - br; sc = ac2 + c - bc; }
+    els.push(cellEls[sr * N + sc]);
+  }
+  setEnergy(els);
+}
+
 function moveArea(e) {
   if (!adrag || adrag.busy || e.pointerId !== adrag.id) return;
   const dx = e.clientX - adrag.x0, dy = e.clientY - adrag.y0, S = STEP();
   const axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
   const d = axis === 'x' ? dx : dy;
   adrag.axis = axis; adrag.d = d;
-  if (!d) { adrag.target = -1; setAreaOffset(0, 0, axis); return; }
+  if (!d) { adrag.target = -1; setAreaOffset(0, 0, axis); areaPreview(); return; }
   const pt = partnerOf(adrag.a, axis, Math.sign(d));
   adrag.target = pt.t; adrag.steps = pt.steps;
   if (Math.abs(pt.steps) === 1 && Math.sign(pt.steps) === Math.sign(d)) {
@@ -1336,6 +1610,7 @@ function moveArea(e) {
     const v = Math.max(-cell, Math.min(cell, d)) * 0.6;
     setAreaOffset(v, 0, axis);
   }
+  areaPreview();
 }
 
 function endArea(e) {
@@ -1377,7 +1652,7 @@ function showTitle() {
   $('over').hidden = true;
   const box = $('modes');
   box.innerHTML = '';
-  for (const m of [4, 3]) {
+  for (const m of [6, 4, 3]) {
     const { AS: s, AN: n } = MODES[m];
     const b = document.createElement('button');
     b.className = 'mode' + (m === mode ? ' sel' : '');
@@ -1481,6 +1756,22 @@ $('licClose').addEventListener('click', () => { SE.click(); closeLic(); });
 $('licPage').addEventListener('click', e => { if (e.target === $('licPage')) closeLic(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('licPage').hidden) closeLic(); });
 
+// スマホのダブルタップ拡大・ピンチ拡大を止める（iPhone は user-scalable=no を無視するため）。
+// 2回目のタップの標準動作を止めるので、ボタンならここで押したことにする
+{
+  let lastEnd = 0;
+  document.addEventListener('touchend', e => {
+    const now = performance.now();
+    if (now - lastEnd < 400 && e.changedTouches.length === 1) {
+      e.preventDefault();
+      const b = e.target.closest && e.target.closest('.cb, button');
+      if (b && !b.disabled) b.click();
+    }
+    lastEnd = now;
+  }, { passive: false });
+  for (const ev of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+}
+
 // ヘルプ（トップの HOW TO PLAY から）。CLOSE・外側・Esc で閉じる
 function openHelp() { SE.click(); $('helpPage').hidden = false; $('helpClose').focus(); }
 function closeHelp() { $('helpPage').hidden = true; $('helpLink').focus(); }
@@ -1520,7 +1811,7 @@ setMute(muted);
 setMode(mode);
 grid = Array.from({ length: N }, () => Array(N).fill(null));
 pieces = [randPiece(), randPiece(), randPiece()];
-score = 0; killsToBoss = 0;
+score = 0; killsToBoss = 0; bossCount = 0; clears = 0;
 player = { hp: PLAYER_START.hp, maxHp: PLAYER_START.hp, atk: PLAYER_START.atk, def: PLAYER_START.def };
 layout();
 showTitle();
