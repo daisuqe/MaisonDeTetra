@@ -441,15 +441,15 @@ const CHARGE = .5;        // 閃光が最後まで届いてから爆発するま
 // 状態
 // ======================================================================
 // 盤の形：AS = エリア1辺のマス数、AN = エリアが1辺に何個並ぶか、N = 盤1辺のマス数
-// キー：4 と 3 は前からのまま（保存や BEST の名前に使っている）。3×3×4 は盤の1辺から 6
+// キー：4 は前からのまま（保存や BEST の名前に使っている）。3×3×4 は盤の1辺から 6
 const MODES = {
 // BEST は倒した数（2026-12-19 から）。前の「消した数」の BEST は best2 / best3 に残っている
   6: { AS: 3, AN: 2, hpK: 1, atkStep: 3, bossHpMul: 2, bestKey: 'tanbonota.kills6' },       // 3×3 のエリアが 2×2 個（6×6）
   4: { AS: 4, AN: 2, hpK: .6, atkStep: 4, bossHpMul: 1.5, bestKey: 'tanbonota.kills4' },     // 4×4 のエリアが 2×2 個（8×8）
-  3: { AS: 3, AN: 3, hpK: .5, atkStep: 7, bossHpMul: 1.5, bestKey: 'tanbonota.kills3' },     // 3×3 のエリアが 3×3 個（9×9、数独の形）
 };
-let mode = +(localStorage.getItem('tanbonota.mode') || 4);
-if (!MODES[mode]) mode = 4;
+// 3×3×9（9×9、キー 3）は 2026-12-19 に廃止。前に選んでいた人は 3×3×4 になる（保存 tanbonota.save.3 は残るが使わない）
+let mode = +(localStorage.getItem('tanbonota.mode') || 6);
+if (!MODES[mode]) mode = 6;
 let AS = 4, AN = 2, N = 8, NA = 4;
 let grid, pieces, score, player, gameEnded = true, busy = false, best = 0, killsToBoss = 0, bossCount = 0, clears = 0, floorNo = 1, floorUp = false, pendingMenu = false;
 // 階の書き方（ここを変えれば全部変わる）
@@ -1739,7 +1739,7 @@ function showTitle() {
   $('over').hidden = true;
   const box = $('modes');
   box.innerHTML = '';
-  for (const m of [6, 4, 3]) {
+  for (const m of [6, 4]) {
     const { AS: s, AN: n } = MODES[m];
     const b = document.createElement('button');
     b.className = 'mode' + (m === mode ? ' sel' : '');
