@@ -1574,7 +1574,7 @@ function startDrag(e, i) {
   e.preventDefault();
   // 動かすまではタップ扱い（離せば回転）
   drag = { i, p, id: e.pointerId, lift: e.pointerType === 'mouse' ? 0 : cell * 1.2, snap: null,
-           x0: e.clientX, y0: e.clientY, live: false };
+           x0: e.clientX, y0: e.clientY, live: false, up: 0 };
 }
 
 function goLive() {
@@ -1593,11 +1593,16 @@ function moveDrag(e) {
   }
   const p = drag.p;
   const left = e.clientX - p.w * cell / 2;
-  const top = drag.lift ? e.clientY - p.h * cell - drag.lift : e.clientY - p.h * cell / 2;
+  // 指で持つときは、最初は指の上に重ね、上へ動かすにつれて指の上へ浮かせる（1.5マス分で浮き切る）。
+  // はじめから浮かせると、少し動かしただけで盤の下の段に重なって置かれてしまうため
+  drag.up = Math.max(drag.up, drag.y0 - e.clientY);
+  const k = Math.min(1, drag.up / (cell * 1.5));
+  const top = e.clientY - p.h * cell / 2 - (drag.lift ? (p.h * cell / 2 + drag.lift) * k : 0);
   dragEl.style.transform = `translate(${left}px, ${top}px)`;
   const rect = boardEl.getBoundingClientRect();
   const c0 = colAt(left - rect.left + cell / 2), r0 = colAt(top - rect.top + cell / 2);
-  if (!busy && fits(p, r0, c0)) {
+  // 1マス分以上上へ持ち上げるまでは盤にはまらない（ちょっと触っただけで置かれないように）
+  if (!busy && drag.up >= cell && fits(p, r0, c0)) {
     const g = grid.map(row => row.slice());
     for (const [r, c] of p.cells) g[r0 + r][c0 + c] = p.type;
     const cl = findClears(g);
@@ -1623,7 +1628,7 @@ function endDrag(e) {
     return;
   }
   dragEl.style.display = 'none';
-  if (snap && !busy) place(i, snap[0], snap[1]);
+  if (snap && !busy && e.type === 'pointerup') place(i, snap[0], snap[1]);   // ブラウザに取り消されたとき（pointercancel）は置かない
   else { SE.cancel(); if (!busy) render(); renderTray(); }
 }
 
