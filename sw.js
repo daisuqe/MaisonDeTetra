@@ -3,8 +3,8 @@
 // ・読み込みは「ネット優先」：つながれば毎回最新を取って保存し直し、取れないときだけ保存した版を返す
 // ・?v= などが付いていても保存した版を見つけられるようにする（ignoreSearch）
 // ・ほかのサイトへの通信は扱わない
-const CACHE = 'maisondetetra-v3';
-const FILES = ['./', 'index.html', 'ebgaramond.woff2', 'title.png'];
+const CACHE = 'maisondetetra-v4';
+const FILES = ['./', 'index.html', 'ebgaramond.woff2', 'title.png', 'favicon.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
