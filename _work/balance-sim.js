@@ -35,7 +35,7 @@
     m.hp -= dmg;
     if (m.hp <= 0) {
       for (const [a, b] of monCells(m, pos[0], pos[1])) grid[a][b] = null;
-      if (m.boss) { score += BOSS_SCORE; T.bossKills++; T.bossLife.push(T.turn - m.born); }
+      if (m.boss) { score += BOSS_SCORE; T.bossKills++; T.bossLife.push(T.turn - m.born); floorNo++; T.floorTurn[floorNo] = T.turn; }
       else { killsToBoss++; score++; T.kills++; }
     }
   }
@@ -127,9 +127,9 @@
     setMode(m);
     grid = Array.from({ length: N }, () => Array(N).fill(null));
     pieces = [randPiece(), randPiece(), randPiece()];
-    score = 0; killsToBoss = 0; bossCount = 0; clears = 0;
+    score = 0; killsToBoss = 0; bossCount = 0; clears = 0; floorNo = 1; floorUp = false;
     player = { hp: PLAYER_START.hp, maxHp: PLAYER_START.hp, atk: PLAYER_START.atk, def: PLAYER_START.def };
-    T = { takenBoss: 0, takenNormal: 0, bossTurns: 0, heals: 0, turn: 0, kills: 0, bosses: 0, bossKills: 0, bossLife: [], taken: 0, blocks: 0, snaps: {}, end: 'cap', maxMons: 0 };
+    T = { floorTurn: { 1: 0 }, takenBoss: 0, takenNormal: 0, bossTurns: 0, heals: 0, turn: 0, kills: 0, bosses: 0, bossKills: 0, bossLife: [], taken: 0, blocks: 0, snaps: {}, end: 'cap', maxMons: 0 };
     while (T.turn < maxTurns) {
       const mv = bestMove();
       if (!mv) { T.end = 'stuck'; break; }
@@ -146,7 +146,7 @@
       if (T.turn % 10 === 0) await new Promise(r => setTimeout(r, 0));
     }
     return { mode: m, turns: T.turn, score, clears, kills: T.kills, bosses: T.bosses, bossKills: T.bossKills, bossLife: T.bossLife,
-      atk: player.atk, def: player.def, maxHp: player.maxHp, taken: T.taken, takenBoss: T.takenBoss, takenNormal: T.takenNormal, bossTurns: T.bossTurns, heals: T.heals, blocks: T.blocks, end: T.end, maxMons: T.maxMons, snaps: T.snaps };
+      floor: floorNo, floorTurn: T.floorTurn, atk: player.atk, def: player.def, maxHp: player.maxHp, taken: T.taken, takenBoss: T.takenBoss, takenNormal: T.takenNormal, bossTurns: T.bossTurns, heals: T.heals, blocks: T.blocks, end: T.end, maxMons: T.maxMons, snaps: T.snaps };
   }
 
   const avg = a => a.length ? +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : 0;
@@ -169,7 +169,21 @@
       healsPerGame: avg(rs.map(r => r.heals)), clearsAvg: avg(rs.map(r => r.clears)), maxMons: avg(rs.map(r => r.maxMons)), snap };
   }
 
+  // 階ごと：その階に着いた人のうち何%がその階で終わったか、その階に何手いたか
+  function floorStats(rs) {
+    const out = {};
+    for (let f = 1; f <= 10; f++) {
+      const reached = rs.filter(r => r.floor >= f);
+      if (!reached.length) break;
+      const died = reached.filter(r => r.floor === f && r.end !== 'cap');
+      const stay = reached.filter(r => r.floor > f).map(r => r.floorTurn[f + 1] - r.floorTurn[f]);
+      out[f] = { reach: Math.round(100 * reached.length / rs.length) + '%', die: Math.round(100 * died.length / reached.length) + '%', turns: avg(stay) };
+    }
+    return out;
+  }
   window.SIM = {
+    floorStats,
+    _best: bestMove,   // 実際のゲームでボットに打たせるとき用
     P0,
     async run(m, n, P = P0, maxTurns = 300) {
       const keepSave = window.save; window.save = () => {};

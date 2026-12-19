@@ -29,10 +29,8 @@
   }
   header { display: flex; flex-direction: column; gap: 8px; }
   .row1 { display: flex; align-items: flex-end; gap: 12px; }
-  #score { font-family: Yodaka, system-ui, sans-serif; font-size: 36px; font-weight: 700; line-height: 1; flex: 1; }
-  #floor { font-size: 14px; font-weight: 700; white-space: nowrap; }
-  #bossc { white-space: nowrap; }
-  .fb2 { display: flex; align-items: baseline; gap: 10px; }
+  #score { font-family: Yodaka, system-ui, sans-serif; font-size: 36px; font-weight: 700; line-height: 1; flex: 1 1 0; min-width: 0; }
+  #floor { font-family: Yodaka, system-ui, sans-serif; font-size: 29px; line-height: 1; white-space: nowrap; color: #f0c84a; }
   /* 階が上がる演出（DIGRI の逆向き）：今の階が止まる → 今の階は下へ、次の階が上から現れて中央に止まる → 全体が消える */
   #floorFx { position: fixed; inset: 0; z-index: 15; display: none; align-items: center; justify-content: center; pointer-events: none; background: rgba(0,0,0,.94); }
   #floorFx.on { display: flex; animation: fbg 4.6s forwards; }
@@ -43,9 +41,6 @@
   @media (max-width: 520px) { #floorFx span { font-size: 36px; } }   /* Yodaka は 1ドット=0.14em：50px で 7px、36px で約 5px */
   @keyframes fla { 0%, 35% { transform: translateY(0); } 58%, 100% { transform: translateY(65vh); } }
   @keyframes flb { 0%, 35% { transform: translateY(-65vh); } 58%, 100% { transform: translateY(0); } }
-  #bossc { font-size: 14px; font-weight: 700; color: #f0c84a; opacity: .8; }
-  #bossc.on { color: #ff6b6b; opacity: 1; animation: bosson .8s ease-in-out infinite alternate; }
-  @keyframes bosson { 0% { opacity: .55; } 100% { opacity: 1; } }
   .hb {
     font: inherit; font-size: 12px; white-space: nowrap; padding: 3px 8px; border-radius: 6px; cursor: pointer;
     background: transparent; color: #e8edf4; border: 1px solid rgba(232,237,244,.35); opacity: .75;
@@ -85,6 +80,11 @@
   .cell.btl.moving { z-index: 6; }
   .cell.mon.hit { outline: 3px solid #ff6b6b; outline-offset: -3px; }
   .cell canvas { position: absolute; pointer-events: none; }
+  /* 危険なとき（DIGRI と同じ 0.7 秒で脈打つ赤） */
+  .cell.dng::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgb(255,40,40); pointer-events: none; animation: dng .7s ease-in-out infinite; }
+  @keyframes dng { 0%, 100% { opacity: 0; } 50% { opacity: .38; } }
+  .hpbar.danger i { animation: blink .7s infinite; }
+  @keyframes blink { 50% { opacity: .3; } }
   .cell.atk canvas { animation: matk .4s ease-out; }
   @keyframes matk { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.28) translateY(6%); } }
   .cell.appear canvas { animation: appear .45s cubic-bezier(.3, 1.6, .5, 1); }
@@ -190,7 +190,7 @@
 <body>
 <div id="app">
   <header id="head">
-    <div class="row1"><div id="score">0</div><div class="fb2"><div id="floor">1F</div><div id="bossc">BOSS 0/8</div></div><button id="se" class="hb">SE ON</button><button id="menu" class="hb">MENU</button></div>
+    <div class="row1"><div id="score">0</div><div id="floor">1F</div><button id="se" class="hb">SE ON</button><button id="menu" class="hb">MENU</button></div>
     <div class="row2">
       <div class="hpbar" id="hpbar"><i id="hpfill"></i><span id="hptext">20/20</span></div>
       <div class="stat" id="atk"><small>ATK</small><b id="atkv">1</b></div>
@@ -407,20 +407,27 @@ const PLAYER_START = { hp: 20, atk: 1, def: 0 };
 // 敵の強さは「消した数」（ライン＋エリア、clears）で決める。得点（倒した数）とは別
 // 自分の ATK・DEF はだいたい消した数の半分ずつ伸びるので、モンスターもそれに合わせて伸ばす
 // 体力の伸び方も盤ごと（MODES の hpK）。まとめ消しの倍率を入れたとき 6×6 だけ楽になったので上げた
-const monsterHp  = s => 2 + Math.floor(s * MODES[mode].hpK) + rnd(2);
+// 下の階ほど敵を弱く：消した数にかける割合。1F 超簡単・3F 簡単・6F 普通（2026-12-19 ユーザー指定、シミュレーションで決めた）
+// 6F で 1、そのあとは1階ごとに +0.05
+const FLOOR_EASE = [.35, .5, .65, .8, .9, 1];
+const floorEase = () => floorNo <= FLOOR_EASE.length ? FLOOR_EASE[floorNo - 1] : 1 + (floorNo - FLOOR_EASE.length) * .05;
+const easeS = s => Math.floor(s * floorEase());
+const monsterHp  = s => 2 + Math.floor(easeS(s) * MODES[mode].hpK) + rnd(2);
 // 攻撃力の伸び方は盤ごと（MODES の atkStep：消した数がいくつで +1 か）。2026-12-19 のシミュレーションで決めた
 const atkStep = () => MODES[mode].atkStep;
-const monsterAtk = s => 1 + Math.floor(s / atkStep()) + (s >= atkStep() * 3 && Math.random() < 0.3 ? 1 : 0);
+const monsterAtk = s => { s = easeS(s); return 1 + Math.floor(s / atkStep()) + (s >= atkStep() * 3 && Math.random() < 0.3 ? 1 : 0); };
 const monsterLvl = s => 1 + Math.floor(s / 10);                    // 色が変わる（DIGRI と同じ色の回り方）
-const monsterCap = s => Math.min(6, 1 + Math.floor(s / 8));        // 同時に盤に居られる数
+// 同時に盤に居られる数。下の階は少なめ（多いと置き場所がなくなって終わりやすい。2026-12-19 シミュレーションで半分に減った）
+const FLOOR_CAP = [3, 4, 4, 5, 5, 6];
+const monsterCap = s => Math.min(floorNo <= FLOOR_CAP.length ? FLOOR_CAP[floorNo - 1] : 6, 1 + Math.floor(s / 8));
 const spawnRate  = s => Math.min(0.6, 0.2 + s * 0.01);             // 1手ごとに1体出る確率
 // 消した数70で20%、10ごとに+5%、最大80%：出る位置を「埋めにくい所」から選ぶ確率
 const HARD_FROM = 70, HARD_START = 0.20, HARD_STEP = 0.05, HARD_MAX = 0.80;
 const hardRate = s => s < HARD_FROM ? 0 : Math.min(HARD_MAX, HARD_START + Math.floor((s - HARD_FROM) / 10) * HARD_STEP);
 // ボス：BOSS_EVERY 体倒すごとに1体。2×2 マス
 const BOSS_EVERY = 8;
-const bossHp  = s => Math.round(MODES[mode].bossHpMul * monsterHp(s)) + 4;
-const bossAtk = s => 1 + Math.floor(s / atkStep()) + 1;
+const bossHp  = s => Math.round(MODES[mode].bossHpMul * monsterHp(s)) + 4;   // monsterHp の中で階の割合がかかる
+const bossAtk = s => 1 + Math.floor(easeS(s) / atkStep()) + 1;
 // 得点：倒した敵の数。ふつうは1点、ボスは BOSS_SCORE 点
 const BOSS_SCORE = 10;
 const BOSS_DEF_DRAIN = 1;                                            // ボスがいる手ごとに DEF をいくつ削るか
@@ -439,7 +446,7 @@ const MODES = {
 // BEST は倒した数（2026-12-19 から）。前の「消した数」の BEST は best2 / best3 に残っている
   6: { AS: 3, AN: 2, hpK: 1, atkStep: 3, bossHpMul: 2, bestKey: 'tanbonota.kills6' },       // 3×3 のエリアが 2×2 個（6×6）
   4: { AS: 4, AN: 2, hpK: .6, atkStep: 4, bossHpMul: 1.5, bestKey: 'tanbonota.kills4' },     // 4×4 のエリアが 2×2 個（8×8）
-  3: { AS: 3, AN: 3, hpK: .6, atkStep: 5, bossHpMul: 1.5, bestKey: 'tanbonota.kills3' },     // 3×3 のエリアが 3×3 個（9×9、数独の形）
+  3: { AS: 3, AN: 3, hpK: .5, atkStep: 7, bossHpMul: 1.5, bestKey: 'tanbonota.kills3' },     // 3×3 のエリアが 3×3 個（9×9、数独の形）
 };
 let mode = +(localStorage.getItem('tanbonota.mode') || 4);
 if (!MODES[mode]) mode = 4;
@@ -588,10 +595,11 @@ function drawHorns(g, B, kind, front) {
     g.fillStyle = '#b8434d';
     for (const k of [-1, 1]) {
       const X = v => k * B * v * .88;   // 少し内側へ
+      g.save(); g.translate(X(.06), -B * .2); g.scale(.8, .8); g.translate(-X(.06), B * .2);   // 根元を中心に小さく
       g.beginPath(); g.moveTo(X(.06), -B * .19);
       g.bezierCurveTo(X(.36), -B * .15, X(.48), -B * .32, X(.33), -B * .52);   // 外のふち：横へ出て、くるんと上へ
-      g.bezierCurveTo(X(.37), -B * .36, X(.28), -B * .3, X(.1), -B * .31);    // 内のふち：根元へ戻る
-      g.closePath(); g.fill();
+      g.bezierCurveTo(X(.33), -B * .35, X(.22), -B * .25, X(.12), -B * .25);    // 内のふち：根元へ戻る（根元を太く）
+      g.closePath(); g.fill(); g.restore();
     }
   } else if (kind === 'sheep' && front) {
     for (const k of [-1, 1]) {
@@ -634,7 +642,7 @@ function drawMouth(g, B, kind) {
   if (kind === 'fang') {   // 両端に大きな牙（口はもとのギザギザ）
     g.fillStyle = '#fff';
     for (const k of [-1, 1]) {
-      g.beginPath(); g.moveTo(k * B * .062, B * .139); g.lineTo(k * B * .136, B * .09); g.lineTo(k * B * .13, B * .213); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(k * B * .088, B * .122); g.lineTo(k * B * .136, B * .09); g.lineTo(k * B * .128, B * .198); g.closePath(); g.fill();   // 根元を細く、少し短く
     }
   }
   g.beginPath(); g.moveTo(-B*.12, B*.1); g.lineTo(-B*.06, B*.14); g.lineTo(0, B*.1); g.lineTo(B*.06, B*.14); g.lineTo(B*.12, B*.1); g.stroke();
@@ -688,14 +696,23 @@ function drawEnemy(g, t, cxp, cyp, s, doomed, noNum) {
 // ======================================================================
 // 描画（盤・トレイ・ステータス）
 // ======================================================================
+// 危険：体力が 1/4 以下、または次の敵の攻撃で負ける（DIGRI と同じ）。HP バーが点滅し、敵のマスが赤く脈打つ
+function isDanger() {
+  if (!player || gameEnded || player.hp <= 0) return false;
+  let sum = 0;
+  for (const o of monsters()) sum += Math.max(0, o.m.atk - player.def);
+  return player.hp <= player.maxHp * .25 || sum >= player.hp;
+}
 function render(ghost) {
   const dpr = window.devicePixelRatio || 1;
+  const danger = !busy && isDanger();
+  $('hpbar').classList.toggle('danger', danger);
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
     const el = cellEls[r * N + c], t = grid[r][c], k = r * N + c;
     const keepAnim = el.classList.contains('atk') ? ' atk' : el.classList.contains('appear') ? ' appear' : '';
     // ボスは左上のマスに 2×2 分の絵を描く（ほかの3マスは背景だけ）
     const head = isMon(t) && (!t.boss || ((r === 0 || grid[r - 1][c] !== t) && (c === 0 || grid[r][c - 1] !== t)));
-    el.className = 'cell' + (isAlt(r, c) ? ' alt' : '') + (isMon(t) ? ' mon' + (t.boss ? ' boss' + (head ? ' btl' : '') : '') + keepAnim : '');
+    el.className = 'cell' + (isAlt(r, c) ? ' alt' : '') + (isMon(t) ? ' mon' + (t.boss ? ' boss' + (head ? ' btl' : '') : '') + (danger && head ? ' dng' : '') + keepAnim : '');
     const sz = (isMon(t) && t.boss && head ? 2 * cell : cell) - 4 + 'px';
     if (el.style.width !== sz) el.style.width = el.style.height = sz;
     if (isMon(t) && head) {
@@ -735,9 +752,6 @@ function render(ghost) {
   setEnergy(ghost ? ghost.clearCells.map(([r, c]) => cellEls[r * N + c]) : pendingEls());
   $('score').textContent = score;
   $('floor').textContent = floorShort(floorNo - (floorUp ? 1 : 0));   // 演出が終わるまでは前の階のまま
-  const bc = $('bossc');
-  if (bossOnBoard()) { bc.textContent = 'BOSS!'; bc.classList.add('on'); }
-  else { bc.textContent = `BOSS ${Math.min(killsToBoss, BOSS_EVERY)}/${BOSS_EVERY}`; bc.classList.remove('on'); }
   renderStats();
 }
 
@@ -1338,8 +1352,13 @@ async function showFloor() {
   el.classList.remove('on');
 }
 
+let dangerWarned = false;
 function afterChange() {
   render();
+  // 危険になった最初の手だけ鳴らす
+  const dg = isDanger();
+  if (dg && !dangerWarned) SE.warn();
+  dangerWarned = dg;
   renderTray();
   if (!gameEnded && (player.hp <= 0 || !anyMoveLeft())) {
     gameEnded = true;
@@ -1505,7 +1524,7 @@ function setMode(m) {
   // 前の盤の演出が残っていたら消す（盤の大きさが変わると位置が合わない）
   for (const a of [slashes, impacts, parts, deaths, floats, orbs, katanas, banners]) a.length = 0;
   $('floorFx').classList.remove('on');
-  energyEls = [];
+  energyEls = []; dangerWarned = false;
   gameEnded = false; busy = false; pendingMenu = false;
   $('over').hidden = true;
 }
