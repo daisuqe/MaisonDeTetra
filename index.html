@@ -47,6 +47,13 @@
   .cell.snap { transition: transform .15s ease-out; }
   .cell.ghost { opacity: .45; }
   .cell.ghost.full { opacity: .8; }
+  /* 置けば消えるマス（ドラッグ中の予告） */
+  .cell.clr { z-index: 2; animation: clr .7s ease-in-out infinite alternate; }
+  .cell.ghost.clr { opacity: 1; }
+  @keyframes clr {
+    0% { box-shadow: inset 0 0 0 2px rgba(255,248,216,.7), 0 0 4px rgba(255,210,58,.5); filter: brightness(1.15); }
+    100% { box-shadow: inset 0 0 0 3px #fff8d8, 0 0 12px #ffd23a; filter: brightness(1.5); }
+  }
   .cell.mon { background: #2e2236; z-index: 3; }
   .cell.mon.moving { z-index: 5; }
   .cell.mon.hit { outline: 3px solid #ff6b6b; outline-offset: -3px; }
@@ -438,6 +445,7 @@ function render(ghost) {
       el.style.background = COLORS[ghost.type];
     }
     for (const [r, c] of ghost.hitMons) cellEls[r * N + c].classList.add('hit');
+    for (const [r, c] of ghost.clearCells) cellEls[r * N + c].classList.add('clr');
   }
   $('score').textContent = score;
   $('best').textContent = 'BEST ' + best;
@@ -1033,8 +1041,10 @@ function moveDrag(e) {
     const cl = findClears(g);
     const hitMons = cl.any ? monsterCells().filter(([r, c]) => inClears(cl, r, c)) : [];
     const doomed = new Set(hitMons.filter(([r, c]) => damageAt(cl, r, c) >= grid[r][c].hp).map(([r, c]) => grid[r][c]));
+    const clearCells = [];
+    if (cl.any) for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (inClears(cl, r, c)) clearCells.push([r, c]);
     drag.snap = [r0, c0];
-    render({ type: p.type, cells: p.cells.map(([r, c]) => [r0 + r, c0 + c]), full: cl.any, hitMons, doomed });
+    render({ type: p.type, cells: p.cells.map(([r, c]) => [r0 + r, c0 + c]), full: cl.any, hitMons, doomed, clearCells });
   } else {
     drag.snap = null;
     if (!busy) render();
