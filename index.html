@@ -25,19 +25,21 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     height: 100%; overflow: hidden;
-    background: #0f1217; color: #e8edf4;   /* ゲーム画面の背景は暗く（2026-12-19 ユーザー指定） */
+    background: #2a2623; color: #e8edf4;   /* ゲーム画面の背景は暗く（2026-12-19 ユーザー指定）。少し明るくした（#0f1217 → #191d24 → #232830 → #2a2528 → #2a2623 ほんの少し黄色寄りの暖色を入れた） */
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
     touch-action: none; user-select: none; -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
   }
+  /* ゲーム中、上にタイトルの文字をグレーで（title.png から文字の所を切り出して色を変える。高さは layout で決める） */
+  #headLogo { display: block; flex: none; pointer-events: none; }
   #app {
     height: 100%; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 12px;
   }
   header { display: flex; flex-direction: column; gap: 8px; }
-  .row1 { display: flex; align-items: flex-end; gap: 12px; }
-  #score { font-family: EBG, Georgia, "Times New Roman", serif; font-size: 36px; font-weight: 700; line-height: 1; flex: 1 1 0; min-width: 0; }
-  #floor { font-family: EBG, Georgia, "Times New Roman", serif; font-size: 29px; line-height: 1; white-space: nowrap; color: #f0c84a; }
+  .row1 { display: flex; align-items: center; gap: 10px; }
+  #score { font-family: EBG, Georgia, "Times New Roman", serif; font-size: 54px; font-weight: 700; line-height: 1; flex: none; margin-right: auto; }
+  #floor { font-family: EBG, Georgia, "Times New Roman", serif; font-size: 44px; font-weight: 700; line-height: 1; white-space: nowrap; color: #f0c84a; margin-right: 10px; }   /* 階と2つのボタンの間を少し空ける */
   /* 階が上がる演出（DIGRI の逆向き）：今の階が止まる → 今の階は下へ、次の階が上から現れて中央に止まる → 全体が消える */
   #floorFx { position: fixed; inset: 0; z-index: 15; display: none; align-items: center; justify-content: center; pointer-events: none; background: rgba(0,0,0,.94); }
   #floorFx.on { display: flex; animation: fbg 4.6s forwards; }
@@ -52,6 +54,8 @@
     font: inherit; font-size: 12px; white-space: nowrap; padding: 3px 8px; border-radius: 6px; cursor: pointer;
     background: transparent; color: #e8edf4; border: 1px solid rgba(232,237,244,.35); opacity: .75;
   }
+  /* 得点・階は 1.5 倍、SE と MENU のボタンも大きく（2026-12-19 ユーザー指定） */
+  .row1 .hb { font-size: 14px; padding: 5px 10px; border-radius: 7px; }
   .row2 { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 32px; font-family: EBG, Georgia, "Times New Roman", serif; }
   .hpbar { position: relative; flex: 1; min-width: 120px; height: 40px; border-radius: 8px; background: #2b3444; overflow: hidden; }
   .hpbar i { position: absolute; left: 0; top: 0; bottom: 0; background: #4fb85a; transition: width .25s, background .25s; }
@@ -264,6 +268,7 @@
 </head>
 <body>
 <div id="app">
+  <canvas id="headLogo" aria-hidden="true"></canvas>
   <header id="head">
     <div class="row1"><div id="score">0</div><div id="floor">1F</div><button id="se" class="hb">SE ON</button><button id="menu" class="hb">MENU</button></div>
     <div class="row2">
@@ -597,11 +602,40 @@ const isAlt = (r, c) => (Math.floor(r / AS) + Math.floor(c / AS)) % 2 === 1;
 const areaOf = (r, c) => Math.floor(r / AS) * AN + Math.floor(c / AS);
 const areaR0 = a => Math.floor(a / AN) * AS, areaC0 = a => (a % AN) * AS;
 
+// タイトルの文字：title.png の上の方（Maison de Tetra の文字だけの所）を切り出し、黒い線をグレーにして透明の上に描く
+const LOGO_SRC = { x: 90, y: 20, w: 292, h: 127 };   // title.png（471×836）の中の文字の範囲
+const LOGO_GRAY = [150, 141, 128];   // グレーに少しベージュを入れた色
+let logoReady = false;
+{
+  const img = new Image();
+  img.onload = () => {
+    const cv = $('headLogo'), g = cv.getContext('2d'), { x, y, w, h } = LOGO_SRC;
+    cv.width = w; cv.height = h;
+    g.drawImage(img, x, y, w, h, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h), p = d.data;
+    for (let i = 0; i < p.length; i += 4) {
+      const a = 255 - (p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11);   // 黒いほど濃く、白は透明
+      p[i] = LOGO_GRAY[0]; p[i + 1] = LOGO_GRAY[1]; p[i + 2] = LOGO_GRAY[2]; p[i + 3] = a * (p[i + 3] / 255);
+    }
+    g.putImageData(d, 0, 0);
+    logoReady = true; layout();
+  };
+  img.src = 'title.png';
+}
+function sizeLogo(h) {
+  const cv = $('headLogo');
+  if (!h || !logoReady) { cv.style.display = 'none'; return; }
+  cv.style.display = 'block'; cv.style.height = h + 'px'; cv.style.width = Math.round(h * LOGO_SRC.w / LOGO_SRC.h) + 'px';
+}
 function layout() {
   const vw = Math.min(window.innerWidth * 0.94, 520);
   const vh = window.innerHeight;
-  // 縦の配分：ヘッダー 100 + 盤 + 余白 + トレイ（盤の 0.36 倍）
-  let bw = Math.min(vw, (vh - 100 - 40) / 1.38);
+  // 縦の配分：（タイトルの文字）+ ヘッダー 100 + 盤 + 余白 + トレイ（盤の 0.36 倍）
+  // タイトルの文字は、盤を幅いっぱいにしても縦に余る分だけで出す（盤を小さくしない）。余りが少なければ出さない
+  let logoH = Math.min(104, vh - (vw * 1.38 + 140) - 16);
+  if (logoH < 30) logoH = 0;
+  sizeLogo(logoH);
+  let bw = Math.min(vw, (vh - 100 - 40 - (logoH ? logoH + 12 : 0)) / 1.38);
   gap = Math.max(4, Math.round(bw * 0.025));
   cell = Math.floor((bw - gap * (AN - 1)) / N);
   bw = cell * N + gap * (AN - 1);
@@ -980,12 +1014,22 @@ function burst(d) {
   }
 }
 function addFloat(x, y, text, color, big, size) { floats.push({ x, y, text, color, life: 1, big, size }); }
-// 自分に起きたこと（HP -3、DEF -1、ATK +1 など）を盤の下に大きく出す。同時に出たものは下へ並べる
+// 自分のステータスの変化（×2 COMBO、ATK +1、DEF +1、MAX HP +1、HP -3、DEF -1）だけを、盤の中央の少し下に大きく出す
+// 相手へのダメージなどは出さない（2026-12-19 ユーザー指定：自分関連だけを簡潔に最低限）。
+// 枠も縁取りもなし。新しいものはいつも同じ位置に出て、前のものは下へ1段ずれる
 const banners = [];
-const BANNER_T = 2.2, BANNER_FADE = .35;   // 大きな文字が出ている秒数と、最後に薄くなる秒数
+const BANNER_T = 3.2, BANNER_FADE = .45, BANNER_MAX = 3;   // 出ている秒数、最後に薄くなる秒数、同時に見せる数
+// グロー：受けたダメージ（HP -、DEF -）は文字色より暗い色、ほかは文字と同じ色
+function darker(hex, k = .45) {
+  const n = parseInt(hex.slice(1), 16), f = v => Math.round(v * k).toString(16).padStart(2, '0');
+  return '#' + f(n >> 16 & 255) + f(n >> 8 & 255) + f(n & 255);
+}
 function addBanner(text, color) {
-  const slot = banners.filter(b => b.age < BANNER_T - BANNER_FADE).length;
-  banners.push({ text, color, age: 0, slot });
+  const glow = /-/.test(text) ? darker(color) : color;
+  for (const b of banners) b.slot++;
+  // 古いものは数を超えたら薄くし始める
+  for (const b of banners) if (b.slot >= BANNER_MAX && b.age < BANNER_T - BANNER_FADE) b.age = BANNER_T - BANNER_FADE;
+  banners.push({ text, color, glow, age: 0, slot: 0, y: 0 });
 }
 // 光を当てている敵（DIGRI の glowCell）
 function glowAt(g, p, now, b, cs = cell) {
@@ -1151,24 +1195,29 @@ function frame(now) {
     const Y = f.y - (1 - f.life) * cs * .8;
     g.lineWidth = 4; g.strokeStyle = '#000'; g.strokeText(f.text, f.x, Y); g.fillStyle = f.color; g.fillText(f.text, f.x, Y);
   }
-  // 大きな文字（自分の変化）
+  // 大きな文字（ステータスの変化）
   if (banners.length) {
-    // 盤の下（ミノの並ぶ所）に出す：盤の上の演出を隠さない
-    const br = trayEl.getBoundingClientRect(), fs = Math.max(34, cell * 1.05);
+    // 大きさは全部同じ：いちばん長い文（MAX HP +9 くらい）が盤の幅に収まる、なるべく大きな文字
+    const br = boardEl.getBoundingClientRect();
+    g.font = 'bold 100px EBG,Georgia,serif';
+    const fs = Math.min(cell * 1.6, br.width * .96 / g.measureText('MAX HP +9').width * 100);
     g.font = `bold ${fs}px EBG,Georgia,serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     for (let i = banners.length - 1; i >= 0; i--) {
       const b = banners[i]; b.age += dt;
-      // 見やすく：暗い帯の上に、太い黒の縁取りとにじまない文字。出たら少しだけ弾んでその場に止まり、最後に薄くなって消える（2026-12-19）
+      // 枠も縁取りもなし：グローで読ませる。出たら少しだけ弾み、前のものは外側へなめらかにずれる
       if (b.age >= BANNER_T) { banners.splice(i, 1); continue; }
-      const pop = b.age < .12 ? 1.25 - .25 * (b.age / .12) : 1;
+      const pop = b.age < .12 ? 1.3 - .3 * (b.age / .12) : 1;
       const out = Math.max(0, (b.age - (BANNER_T - BANNER_FADE)) / BANNER_FADE);
-      const x = br.left + br.width / 2, y = br.top + fs * .7 + b.slot * fs * 1.15 - out * fs * .12;
-      g.save(); g.globalAlpha = 1 - out; g.translate(x, y); g.scale(pop, pop);
-      const w = g.measureText(b.text).width, bw = w + fs * .8, bh = fs * 1.05;
-      rr(g, -bw / 2, -bh / 2, bw, bh, bh * .3); g.fillStyle = 'rgba(8,10,14,.78)'; g.fill();
-      g.lineWidth = 2; g.strokeStyle = b.color; g.globalAlpha = (1 - out) * .55; g.stroke(); g.globalAlpha = 1 - out;
-      g.lineWidth = fs * .2; g.strokeStyle = '#000'; g.strokeText(b.text, 0, fs * .04);
-      g.fillStyle = b.color; g.fillText(b.text, 0, fs * .04);
+      b.y += (b.slot - b.y) * Math.min(1, dt * 14);
+      // 前のものは同じ大きさのまま外側へずれて少し薄くなる。万一盤の幅からはみ出す文だけ縮める
+      const dir = 1, gap = fs * .55;
+      const fit = Math.min(1, br.width * .98 / g.measureText(b.text).width);
+      const x = br.left + br.width / 2, y = br.top + br.height / 2 + dir * (gap + b.y * fs * 1.02);
+      g.save(); g.globalAlpha = (1 - out) * Math.max(.45, 1 - b.y * .25); g.translate(x, y); g.scale(pop * fit, pop * fit);
+      // 縁取りなし。グローを2回重ねて濃くする
+      g.fillStyle = b.color; g.shadowColor = b.glow;
+      g.shadowBlur = fs * .5; g.fillText(b.text, 0, 0);
+      g.shadowBlur = fs * .18; g.fillText(b.text, 0, 0);
       g.restore();
     }
   }
@@ -1250,7 +1299,6 @@ function hitMon(m, dmg, big, cut) {
   const [r, c] = pos, p = monCenter(m, r, c);
   glows.delete(m);
   m.hp -= dmg;
-  addFloat(p.x, p.y - cell * .3, String(dmg), '#ffe14a', true, cell * (m.boss ? 1.4 : 1));
   if (m.hp <= 0) {
     for (const [a, b] of monCells(m, r, c)) grid[a][b] = null;
     deaths.push({ t: Object.assign({}, m, { dead: true }), x: p.x, y: p.y, age: 0, big, cut, s: m.boss ? 2 * cell : cell });
@@ -1258,7 +1306,6 @@ function hitMon(m, dmg, big, cut) {
     if (m.boss) {
       score += BOSS_SCORE; shake = .7;
       floorNo++; floorUp = true;   // ボスを倒すと階が上がる（演出は手の終わりに）
-      addFloat(p.x, p.y + cell * .4, 'BOSS +' + BOSS_SCORE, '#f0c84a', true);
     } else { killsToBoss++; score++; }
     if (score > best) { best = score; localStorage.setItem(MODES[mode].bestKey, best); }
     return true;
@@ -1408,7 +1455,6 @@ async function place(i, r0, c0) {
       addBanner('HP -' + taken, '#ff4d4d');
     } else {
       SE.block();
-      addBanner('BLOCK', '#6fa8ff');
     }
     renderStats();
     await wait(.3);
@@ -1436,7 +1482,6 @@ async function place(i, r0, c0) {
       el.classList.remove('appear'); void el.offsetWidth; el.classList.add('appear');
       if (sp.boss) {
         SE.boss(); shake = .5;
-        const q = monCenter(grid[sp.r][sp.c], sp.r, sp.c); addFloat(q.x, q.y - cell, 'BOSS!', '#ff6b6b', true);
       } else SE.spawn();
       setTimeout(() => el.classList.remove('appear'), 500);
     }
