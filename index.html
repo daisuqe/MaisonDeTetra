@@ -387,6 +387,19 @@ function audioUnlock() {
   const a = ac(); if (!a || unlocked) return;
   try { const b = a.createBuffer(1, 1, 22050), src = a.createBufferSource(); src.buffer = b; src.connect(a.destination); src.start(0); unlocked = true; } catch (e) {}
 }
+// iPhone：名前の入力などでキーボードが出ると、画面全体が押し上げられたまま戻らず、
+// 見えているボタンと押せる場所がずれることがある（RANKING を押したのに下の © が反応する）。入力していないときは、いつも元の位置に戻す
+function fixScroll() {
+  const el = document.activeElement;
+  if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
+  if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+  if (document.documentElement.scrollTop) document.documentElement.scrollTop = 0;
+  if (document.body.scrollTop) document.body.scrollTop = 0;
+}
+window.addEventListener('scroll', fixScroll, { passive: true });
+document.addEventListener('focusout', () => setTimeout(fixScroll, 60));
+if (window.visualViewport) { visualViewport.addEventListener('resize', () => setTimeout(fixScroll, 60)); visualViewport.addEventListener('scroll', () => setTimeout(fixScroll, 60)); }
+window.addEventListener('pointerdown', fixScroll, { passive: true, capture: true });
 // iPhone の消音スイッチ対策：聞こえない音を <audio> でずっと流す
 let keepEl = null;
 function silentWavURL() {
@@ -473,6 +486,138 @@ function setMute(m) {
   localStorage.setItem(MUTE, m ? '1' : '0');
   document.getElementById('se').textContent = m ? 'SE OFF' : 'SE ON';
 }
+
+// ======================================================================
+// 曲（2026-12-20）：タイトルは 01_Les_Fenetres.mid、ゲーム中は 02_Les_Salles_Silencieuses.mid をくり返す。
+// MIDI の中身を下の BGM_DATA に埋め込み（元の .mid は _work、公開しない）、Web Audio の簡単な楽器で鳴らす。SE OFF で曲も止まる
+// ======================================================================
+// 曲を直したら _work の .mid を差し替えて python _work/embed_midi.py で埋め込み直す
+const BGM_DATA = { title: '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', game: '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' };   // 埋め込み（_work/embed_midi.py で作る）
+const BGM_VOL = .42;   // 効果音より少し小さく
+const bgmSongs = {};      // 名前 → { notes:[{t,d,n,v,ch}], len, prog:[], vol:[], pan:[] }
+let bgmWant = null;       // 鳴らしたい曲の名前
+let bgmCur = null;        // 今鳴らしている { name, ac, start, next, out }
+function parseMidi(buf) {
+  const d = new Uint8Array(buf), u32 = i => (d[i] << 24 | d[i + 1] << 16 | d[i + 2] << 8 | d[i + 3]) >>> 0;
+  const ntr = d[10] << 8 | d[11], div = d[12] << 8 | d[13];
+  const evs = [], tempos = [[0, 500000]];
+  let pos = 14, end = 0;
+  for (let t = 0; t < ntr; t++) {
+    const len = u32(pos + 4); let j = pos + 8; const stop = j + len; pos = stop;
+    let tick = 0, rs = 0;
+    const vlq = () => { let v = 0, b; do { b = d[j++]; v = v << 7 | b & 127; } while (b & 128); return v; };
+    while (j < stop) {
+      tick += vlq(); let b = d[j];
+      if (b === 0xff) { const ty = d[j + 1]; j += 2; const l = vlq(); if (ty === 0x51) tempos.push([tick, d[j] << 16 | d[j + 1] << 8 | d[j + 2]]); j += l; }
+      else if (b === 0xf0 || b === 0xf7) { j++; j += vlq(); }
+      else {
+        if (b & 0x80) { rs = b; j++; }
+        const st = rs & 0xf0, ch = rs & 15;
+        if (st === 0xc0 || st === 0xd0) { evs.push([tick, st, ch, d[j], 0]); j++; }
+        else { evs.push([tick, st, ch, d[j], d[j + 1]]); j += 2; }
+      }
+    }
+    end = Math.max(end, tick);
+  }
+  tempos.sort((a, b) => a[0] - b[0]);
+  const sec = tick => {   // テンポの変化を考えて、拍の位置を秒に
+    let s = 0, last = 0, us = 500000;
+    for (const [tk, v] of tempos) { if (tk >= tick) break; s += (tk - last) * us / div / 1e6; last = tk; us = v; }
+    return s + (tick - last) * us / div / 1e6;
+  };
+  evs.sort((a, b) => a[0] - b[0]);
+  const song = { notes: [], len: sec(end), prog: Array(16).fill(0), vol: Array(16).fill(100), pan: Array(16).fill(64) };
+  const on = new Map();
+  for (const [tick, st, ch, a, b] of evs) {
+    if (st === 0xc0) song.prog[ch] = a;
+    else if (st === 0xb0 && a === 7) song.vol[ch] = b;
+    else if (st === 0xb0 && a === 10) song.pan[ch] = b;
+    else if (st === 0x90 && b > 0) on.set(ch * 128 + a, [tick, b]);
+    else if (st === 0x80 || st === 0x90) {
+      const k = ch * 128 + a, o = on.get(k); if (!o) continue; on.delete(k);
+      const t = sec(o[0]); song.notes.push({ t, d: Math.max(.05, sec(tick) - t), n: a, v: o[1] / 127, ch });
+    }
+  }
+  song.notes.sort((a, b) => a.t - b.t);
+  return song;
+}
+function bgmLoad(name) {
+  if (bgmSongs[name] !== undefined) return;
+  bgmSongs[name] = null;
+  try {
+    const b = atob(BGM_DATA[name]), u = new Uint8Array(b.length);
+    for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+    bgmSongs[name] = parseMidi(u.buffer);
+  } catch (e) { delete bgmSongs[name]; }
+}
+function bgmPlay(name) { bgmWant = name; bgmLoad(name); }
+// 響き：ノイズから作った短い残響
+function bgmOut(a) {
+  const out = a.createGain(); out.gain.value = BGM_VOL;
+  const dry = a.createGain(), wet = a.createGain(), rev = a.createConvolver();
+  const n = Math.floor(a.sampleRate * 2.2), ir = a.createBuffer(2, n, a.sampleRate);
+  for (let c = 0; c < 2; c++) { const x = ir.getChannelData(c); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); }
+  rev.buffer = ir; dry.gain.value = .8; wet.gain.value = .35;
+  out.connect(dry); out.connect(rev); rev.connect(wet); dry.connect(MASTER); wet.connect(MASTER);
+  return out;
+}
+// 楽器（GM の番号ごとに、それらしい音を Web Audio で作る）
+function bgmNote(a, out, song, nt, t) {
+  const prog = song.prog[nt.ch], f = 440 * Math.pow(2, (nt.n - 69) / 12);
+  const vol = nt.v * song.vol[nt.ch] / 127 * .22, pan = (song.pan[nt.ch] - 64) / 64;
+  const g = a.createGain(), p = a.createStereoPanner ? a.createStereoPanner() : null;
+  if (p) { p.pan.value = pan * .6; g.connect(p); p.connect(out); } else g.connect(out);
+  const osc = (type, mul = 1, det = 0) => { const o = a.createOscillator(); o.type = type; o.frequency.value = f * mul; o.detune.value = det; return o; };
+  let srcs = [], stopAt;
+  if (prog === 6 || prog === 46 || prog === 8) {
+    // 撥弦（チェンバロ・ハープ）と鐘（チェレスタ）：すぐ立ち上がって、減衰していく
+    const decay = prog === 6 ? Math.min(2.2, .6 + nt.d) : prog === 46 ? 2.4 : 1.6;
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(prog === 6 ? Math.min(9000, f * 9) : f * 5, t); lp.frequency.exponentialRampToValueAtTime(Math.max(200, f * 1.5), t + decay);
+    lp.connect(g);
+    if (prog === 6) { const o1 = osc('sawtooth'), o2 = osc('square', 2, 3); const m = a.createGain(); m.gain.value = .35; o2.connect(m); m.connect(lp); o1.connect(lp); srcs = [o1, o2]; }
+    else if (prog === 46) { const o1 = osc('triangle'), o2 = osc('sine', 2); const m = a.createGain(); m.gain.value = .25; o2.connect(m); m.connect(lp); o1.connect(lp); srcs = [o1, o2]; }
+    else { const o1 = osc('sine'), o2 = osc('sine', 4); const m = a.createGain(); m.gain.value = .3; o2.connect(m); m.connect(lp); o1.connect(lp); srcs = [o1, o2]; }
+    const k = prog === 6 ? .75 : 1;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol * k, t + .004);
+    const rel = t + Math.max(nt.d, .08);
+    g.gain.exponentialRampToValueAtTime(vol * k * .25, t + decay * .35);
+    g.gain.exponentialRampToValueAtTime(.0001, prog === 6 ? Math.min(t + decay, rel + .25) : t + decay);
+    stopAt = (prog === 6 ? Math.min(t + decay, rel + .25) : t + decay) + .05;
+  } else {
+    // 息と弓（フルート・ヴィオラ・チェロ）：ゆっくり立ち上がり、伸ばして、ゆっくり消える
+    const flute = prog >= 72 && prog <= 79;
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = flute ? f * 4 : Math.min(5000, f * 6); lp.Q.value = .7; lp.connect(g);
+    const vib = a.createOscillator(), vg = a.createGain(); vib.frequency.value = flute ? 5 : 5.5; vg.gain.value = f * .006;
+    vib.connect(vg);
+    if (flute) { const o1 = osc('sine'), o2 = osc('triangle', 2); const m = a.createGain(); m.gain.value = .15; vg.connect(o1.frequency); vg.connect(o2.frequency); o2.connect(m); m.connect(lp); o1.connect(lp); srcs = [o1, o2, vib]; }
+    else { const o1 = osc('sawtooth', 1, -5), o2 = osc('sawtooth', 1, 5); vg.connect(o1.frequency); vg.connect(o2.frequency); o1.connect(lp); o2.connect(lp); srcs = [o1, o2, vib]; }
+    const v = vol * (flute ? 1.1 : .55), at = Math.min(.12, nt.d * .3), rl = .25;
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + at);
+    g.gain.setValueAtTime(v, t + nt.d); g.gain.linearRampToValueAtTime(.0001, t + nt.d + rl);
+    stopAt = t + nt.d + rl + .05;
+  }
+  for (const o of srcs) { o.start(t); o.stop(stopAt); }
+}
+// 0.25 秒ごとに、少し先（0.6 秒）までの音を予約する
+setInterval(() => {
+  const a = AC, song = bgmWant && bgmSongs[bgmWant];
+  const ok = !muted && !document.hidden && a && a.state === 'running' && !audioStale && song;
+  if (!ok) { if (bgmCur) { try { bgmCur.out.gain.setTargetAtTime(0, a ? a.currentTime : 0, .05); } catch (e) {} bgmCur = null; } return; }
+  if (!bgmCur || bgmCur.name !== bgmWant || bgmCur.ac !== a) {
+    if (bgmCur && bgmCur.ac === a) { try { bgmCur.out.gain.setTargetAtTime(0, a.currentTime, .15); } catch (e) {} }
+    bgmCur = { name: bgmWant, ac: a, start: a.currentTime + .1, idx: 0, loop: 0, out: bgmOut(a) };
+  }
+  const c = bgmCur, until = a.currentTime + .6;
+  for (;;) {
+    if (c.idx >= song.notes.length) { c.idx = 0; c.loop++; }
+    const nt = song.notes[c.idx], t = c.start + c.loop * song.len + nt.t;
+    if (t > until) break;
+    if (t >= a.currentTime - .05) bgmNote(a, c.out, song, nt, Math.max(t, a.currentTime));
+    c.idx++;
+  }
+}, 250);
+bgmLoad('title'); bgmLoad('game');
 
 // ======================================================================
 // テトリミノ
@@ -1881,7 +2026,7 @@ window.addEventListener('pointermove', e => { moveDrag(e); moveArea(e); });
 window.addEventListener('pointerup', e => { endDrag(e); endArea(e); });
 window.addEventListener('pointercancel', e => { endDrag(e); endArea(e); });
 window.addEventListener('resize', layout);
-$('retry').addEventListener('click', () => { audioReset(); SE.start(); newGame(); });
+$('retry').addEventListener('click', () => { audioReset(); SE.start(); bgmPlay('game'); newGame(); });
 $('se').addEventListener('click', () => { setMute(!muted); if (!muted) SE.click(); });
 
 // ======================================================================
@@ -1920,7 +2065,7 @@ function showTitle() {
     ch.innerHTML = `<span class="cb" data-act="c">CONTINUE<small>FROM ${floorShort(fl)}</small></span><span class="cb sub" data-act="r">RESTART</span>`;
     b.appendChild(ch);
     const go = act => {
-      audioReset(); SE.start(); $('title').hidden = true;
+      audioReset(); SE.start(); $('title').hidden = true; bgmPlay('game');
       if (act === 'c' && loadGame(m)) return;
       clearSave(m); newGame(m);
     };
@@ -1933,6 +2078,7 @@ function showTitle() {
     box.appendChild(b);
   }
   $('title').hidden = false;
+  bgmPlay('title');
 }
 // 演出の途中なら、その手が終わってからメニューへ（手の結果を保存してから）
 $('menu').addEventListener('click', () => { SE.click(); if (busy) pendingMenu = true; else { save(); showTitle(); } });
