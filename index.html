@@ -565,7 +565,14 @@ function bgmOut(a, name) {
   for (let c = 0; c < 2; c++) { const x = ir.getChannelData(c); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); }
   rev.buffer = ir; dry.gain.value = .8; wet.gain.value = .35;
   out.connect(dry); out.connect(rev); rev.connect(wet); dry.connect(MASTER); wet.connect(MASTER);
+  out._parts = [out, dry, wet, rev];
   return out;
+}
+// 曲を止めるとき：音を絞ってから、残響ごと外す（外さないと、無音の残響が裏で動き続けて、曲を替えるたびに重くなる）
+function bgmDrop(c, tc) {
+  const a = c.ac;
+  try { c.out.gain.setTargetAtTime(0, a.currentTime, tc); } catch (e) {}
+  setTimeout(() => { for (const n of c.out._parts) try { n.disconnect(); } catch (e) {} }, 2500);
 }
 // 楽器（GM の番号ごとに、それらしい音を Web Audio で作る）
 // 太鼓（10番チャンネル）：36 ドゥム（低い胴の音）、38 テク（縁の高い音）、42 カ（ごく短い音）
@@ -638,9 +645,9 @@ function bgmNote(a, out, song, nt, t) {
 setInterval(() => {
   const a = AC, song = bgmWant && bgmSongs[bgmWant];
   const ok = !muted && !document.hidden && a && a.state === 'running' && !audioStale && song;
-  if (!ok) { if (bgmCur) { try { bgmCur.out.gain.setTargetAtTime(0, a ? a.currentTime : 0, .05); } catch (e) {} bgmCur = null; } return; }
+  if (!ok) { if (bgmCur) { bgmDrop(bgmCur, .05); bgmCur = null; } return; }
   if (!bgmCur || bgmCur.name !== bgmWant || bgmCur.ac !== a) {
-    if (bgmCur && bgmCur.ac === a) { try { bgmCur.out.gain.setTargetAtTime(0, a.currentTime, .15); } catch (e) {} }
+    if (bgmCur) bgmDrop(bgmCur, .15);
     bgmCur = { name: bgmWant, ac: a, start: a.currentTime + .1, idx: 0, loop: 0, out: bgmOut(a, bgmWant) };
   }
   const c = bgmCur, until = a.currentTime + .6;
