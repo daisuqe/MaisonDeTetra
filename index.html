@@ -202,6 +202,8 @@
   #rankCount { font-size: 13px; opacity: .7; min-width: 30px; text-align: right; }
   #rankCount.over { color: #ff7a7a; opacity: 1; }
   #rankNote { font-size: 13px; opacity: .85; }
+  #rankFixed { font-size: 12px; color: #f0c84a; }   /* 名前は後から変えられない（2026-12-20） */
+  #rankAuto { font-size: 12px; opacity: .7; }
   #rankErr { font-size: 13px; color: #ff8a8a; min-height: 1em; }
   #rankErr:empty { display: none; }
   .rbtns { display: flex; gap: 10px; }
@@ -333,6 +335,7 @@
         <div id="rankNote"></div>
         <label for="rankName" id="rankLabel"></label>
         <div id="rankNameRow"><input id="rankName" type="text" enterkeyhint="done" spellcheck="false"><span id="rankCount"></span></div>
+        <div id="rankFixed"></div>
         <div id="rankErr" role="alert"></div>
         <div class="rbtns"><button id="rankSend" type="submit"></button><button id="rankCancel" type="button"></button></div>
       </form>
@@ -699,7 +702,10 @@ const easeS = s => Math.floor(s * floorEase());
 const monsterHp  = s => 2 + Math.floor(easeS(s) * MODES[mode].hpK) + rnd(2);
 // 攻撃力の伸び方は盤ごと（MODES の atkStep：消した数がいくつで +1 か）。2026-12-19 のシミュレーションで決めた
 const atkStep = () => MODES[mode].atkStep;
-const monsterAtk = s => { s = easeS(s); return 1 + Math.floor(s / atkStep()) + (s >= atkStep() * 3 && Math.random() < 0.3 ? 1 : 0); };
+// 攻撃力だけは 1〜3 階をもっと弱く：1F はある程度てきとうでもクリアできるくらい、そこから 4F（ふつうの割合 .8）までなだらかに上げる（2026-12-20 ユーザー指定）
+const ATK_EASE = [.1, .35, .6];
+const atkEaseS = s => Math.floor(s * (floorNo <= ATK_EASE.length ? ATK_EASE[floorNo - 1] : floorEase()));
+const monsterAtk = s => { s = atkEaseS(s); return 1 + Math.floor(s / atkStep()) + (s >= atkStep() * 3 && Math.random() < 0.3 ? 1 : 0); };
 const monsterLvl = s => 1 + Math.floor(s / 10);                    // 色が変わる（DIGRI と同じ色の回り方）
 // 同時に盤に居られる数。下の階は少なめ（多いと置き場所がなくなって終わりやすい。2026-12-19 シミュレーションで半分に減った）
 const FLOOR_CAP = [3, 4, 4, 5, 5, 6];
@@ -709,9 +715,9 @@ const spawnRate  = s => Math.min(0.6, 0.2 + s * 0.01);             // 1手ごと
 const HARD_FROM = 70, HARD_START = 0.20, HARD_STEP = 0.05, HARD_MAX = 0.80;
 const hardRate = s => s < HARD_FROM ? 0 : Math.min(HARD_MAX, HARD_START + Math.floor((s - HARD_FROM) / 10) * HARD_STEP);
 // ボス：BOSS_EVERY 体倒すごとに1体。2×2 マス
-const BOSS_EVERY = 8;
+const BOSS_EVERY = 5;   // 2026-12-20 ユーザー指定で 8 → 5
 const bossHp  = s => Math.round(MODES[mode].bossHpMul * monsterHp(s)) + 4;   // monsterHp の中で階の割合がかかる
-const bossAtk = s => 1 + Math.floor(easeS(s) / atkStep()) + 1;
+const bossAtk = s => 1 + Math.floor(atkEaseS(s) / atkStep()) + (floorNo === 1 ? 0 : 1);   // 1F のボスはさらに 1 弱く
 // 得点：倒した敵の数。ふつうは1点、ボスは BOSS_SCORE 点
 const BOSS_SCORE = 10;
 const BOSS_DEF_DRAIN = 1;                                            // ボスがいる手ごとに DEF をいくつ削るか
@@ -1085,7 +1091,8 @@ function renderStats() {
   const p = player, ratio = Math.max(0, p.hp) / p.maxHp;
   const fill = $('hpfill');
   fill.style.width = ratio * 100 + '%';
-  fill.style.background = ratio > 0.5 ? '#4fb85a' : ratio > 0.25 ? '#d9b52f' : '#d9534f';
+  // 75% より上は緑、50% より上は黄色、25% より上はオレンジ、それ以下は赤（2026-12-20 ユーザー指定）
+  fill.style.background = ratio > 0.75 ? '#4fb85a' : ratio > 0.5 ? '#d9b52f' : ratio > 0.25 ? '#e07b2a' : '#d9534f';
   $('hptext').textContent = Math.max(0, p.hp) + ' / ' + p.maxHp;   // / の左右に少し隙間
   $('atkv').textContent = p.atk;
   $('defv').textContent = p.def;
@@ -2112,6 +2119,7 @@ function showTitle() {
   }
   $('title').hidden = false;
   bgmPlay('title');
+  if (typeof rankAutoSend === 'function') for (const o of [6, 4]) rankAutoSend(o);   // 途中でメニューに戻ったときも自己ベストを送る
 }
 // 演出の途中なら、その手が終わってからメニューへ（手の結果を保存してから）
 $('menu').addEventListener('click', () => { SE.click(); if (busy) pendingMenu = true; else { save(); showTitle(); } });
@@ -2164,11 +2172,11 @@ const TXT = {
                'エリアが全部埋まるか、盤の端から端まで縦か横に1列並ぶと消えます。',
                'エリアをフリックすると、となりのエリアと入れ替わります。',
                'モンスターをふくめて消すとダメージ。ラインは1本につき ATK、エリアは ATK×2。',
-               '1手でまとめて消すとダメージが倍に。消えたライン＋エリアの数だけ倍（3ラインなら3倍、1エリア＋1ラインなら2倍）。',
+               '1手でまとめて消すとダメージが数倍に。',
                '縦のラインで ATK+1、横のラインで DEF+1、エリアで体力の最大+1と全回復。',
                '残ったモンスターは毎手、攻撃力－DEF のダメージを与えてきます。',
                '得点は倒した敵の数。ふつうの敵は1点、ボスは10点。',
-               'モンスターを8体倒すと、2×2 の大きさのボスが出てきます。ボスがいる間は毎手 DEF が1減ります。',
+               'モンスターを5体倒すと、2×2 の大きさのボスが出てきます。ボスがいる間は毎手 DEF が1減ります。',
                'ボスを倒すと階が上がります。1ST FLOOR からスタート。',
                '体力が0になるか、どこにも置けなくなるとゲームオーバー。',
                '途中経過は自動で保存されます。トップで選ぶと CONTINUE で続きから遊べます。',
@@ -2180,11 +2188,11 @@ const TXT = {
                'An area clears when it is completely filled, or when a full row or column across the board is filled.',
                'Flick an area to swap it with the area next to it.',
                'Clearing cells that include a monster damages it: ATK for each line, ATK×2 for each area.',
-               'Clear several at once to multiply the damage by the number of lines + areas cleared (3 lines = ×3, 1 area + 1 line = ×2).',
+               'Clear several at once to multiply the damage.',
                'A column gives ATK+1, a row gives DEF+1, and an area gives max HP+1 and fully heals you.',
                'Monsters left on the board attack every move for (their attack − your DEF) damage.',
                'Your score is the number of enemies defeated: 1 point per enemy, 10 per boss.',
-               'After 8 monsters are defeated, a 2×2 boss appears. While the boss is out, your DEF drops by 1 every move.',
+               'After 5 monsters are defeated, a 2×2 boss appears. While the boss is out, your DEF drops by 1 every move.',
                'Defeat the boss to go up a floor. You start on the 1ST FLOOR.',
                'The game ends when your HP reaches 0 or no piece can be placed.',
                'Your progress is saved automatically. Choose the board on the title screen and press CONTINUE to resume.',
@@ -2196,11 +2204,11 @@ const TXT = {
                '구역이 전부 채워지거나, 보드 끝에서 끝까지 가로 또는 세로 한 줄이 채워지면 사라집니다.',
                '구역을 플릭하면 옆 구역과 자리가 바뀝니다.',
                '몬스터가 포함된 칸을 지우면 데미지를 줍니다. 줄 하나당 ATK, 구역은 ATK×2.',
-               '한 번에 여러 개를 지우면 데미지가 배가 됩니다. 지운 줄+구역의 수만큼 배(3줄이면 3배, 1구역+1줄이면 2배).',
+               '한 번에 여러 개를 지우면 데미지가 몇 배가 됩니다.',
                '세로줄은 ATK+1, 가로줄은 DEF+1, 구역은 최대 체력+1과 체력 전부 회복.',
                '남은 몬스터는 매 턴 (공격력 − DEF)만큼 데미지를 줍니다.',
                '점수는 쓰러뜨린 적의 수입니다. 일반 적은 1점, 보스는 10점.',
-               '몬스터를 8마리 쓰러뜨리면 2×2 크기의 보스가 나타납니다. 보스가 있는 동안에는 매 턴 DEF가 1씩 줄어듭니다.',
+               '몬스터를 5마리 쓰러뜨리면 2×2 크기의 보스가 나타납니다. 보스가 있는 동안에는 매 턴 DEF가 1씩 줄어듭니다.',
                '보스를 쓰러뜨리면 층이 올라갑니다. 1ST FLOOR에서 시작합니다.',
                '체력이 0이 되거나 어디에도 놓을 수 없게 되면 게임 오버.',
                '진행 상황은 자동으로 저장됩니다. 타이틀에서 보드를 고르면 CONTINUE로 이어서 할 수 있습니다.',
@@ -2212,11 +2220,11 @@ const TXT = {
                '区域全部填满，或棋盘从一端到另一端的横行或竖列填满时会消除。',
                '轻扫区域，可与相邻区域交换位置。',
                '消除包含怪物的格子会造成伤害。每条线造成 ATK，区域造成 ATK×2。',
-               '一次消除多个时伤害加倍，倍数为消除的线＋区域的数量（3条线为3倍，1个区域＋1条线为2倍）。',
+               '一次消除多个时，伤害会成倍增加。',
                '消除竖列 ATK+1，横行 DEF+1，区域使体力上限+1并完全恢复。',
                '剩下的怪物每回合造成（攻击力 − DEF）的伤害。',
                '得分为击败敌人的数量。普通敌人1分，首领10分。',
-               '击败8只怪物后，会出现2×2大小的首领。首领在场时，每回合 DEF 减1。',
+               '击败5只怪物后，会出现2×2大小的首领。首领在场时，每回合 DEF 减1。',
                '击败首领后楼层上升。从 1ST FLOOR 开始。',
                '体力变为0或无处可放时游戏结束。',
                '进度会自动保存。在标题画面选择棋盘，即可用 CONTINUE 继续游戏。',
@@ -2311,26 +2319,26 @@ const RANK_NAME_KEY = 'maisondetetra.name';
 const RANK_SENT_KEY = m => 'maisondetetra.sent.' + m;   // サーバーに送った自己ベスト
 const NAME_MAX = 8;
 const RTX = {
-  ja: { reg: 'ランキングに登録', regAgain: '自己ベストを登録', mine: '自己ベスト', as: '登録名', noBest: 'まだ記録がありません。遊んでスコアを出すと登録できます',
+  ja: { reg: 'ランキングに登録', auto: '自己ベストは自動で更新されます', fixed: '後から名前の変更はできません。', mine: '自己ベスト', as: '登録名', noBest: 'まだ記録がありません。遊んでスコアを出すと登録できます',
         label: '名前（8文字まで・何語でも）', note: n => 'この盤の自己ベスト ' + n + ' を登録します', send: '登録する', cancel: 'やめる', sending: '送信中…',
         loading: '読み込み中…', empty: 'まだ誰も登録していません', loadErr: 'ランキングを読み込めませんでした。電波のよい所でもう一度開いてください',
         done: (r, inTop) => '登録しました。' + r + '位です' + (inTop ? '' : '（表示は100位まで）'), same: (r) => '登録済みです（' + r + '位）',
         e_empty: '名前を入れてください', 'e_too-long': '8文字までです', 'e_bad-char': '使えない文字が入っています', 'e_bad-word': 'その名前は使えません。別の名前にしてください',
         e_rate: '送信が多すぎます。しばらくしてからもう一度お試しください', e_net: 'つながりませんでした。電波のよい所でもう一度お試しください', e_other: '登録できませんでした' },
-  en: { reg: 'Submit to Ranking', regAgain: 'Submit Your Best', mine: 'Your best', as: 'Name', noBest: 'No score yet. Play a game to submit your score.',
+  en: { reg: 'Submit to Ranking', auto: 'Your best score is updated automatically.', fixed: 'You cannot change your name later.', mine: 'Your best', as: 'Name', noBest: 'No score yet. Play a game to submit your score.',
         label: 'Name (up to 8 characters, any language)', note: n => 'Your best score ' + n + ' on this board will be submitted.', send: 'Submit', cancel: 'Cancel', sending: 'Sending…',
         loading: 'Loading…', empty: 'No entries yet.', loadErr: 'Could not load the ranking. Please try again with a better connection.',
         done: (r, inTop) => 'Submitted! You are #' + r + '.' + (inTop ? '' : ' (Top 100 are shown.)'), same: (r) => 'Already submitted (#' + r + ').',
         e_empty: 'Please enter a name.', 'e_too-long': 'Up to 8 characters.', 'e_bad-char': 'The name contains characters that cannot be used.', 'e_bad-word': 'That name cannot be used. Please choose another.',
         e_rate: 'Too many submissions. Please try again later.', e_net: 'Could not connect. Please try again with a better connection.', e_other: 'Could not submit.' },
-  ko: { reg: '랭킹에 등록', regAgain: '최고 기록 등록', mine: '내 최고 기록', as: '등록 이름', noBest: '아직 기록이 없습니다. 플레이해서 점수를 내면 등록할 수 있습니다.',
+  ko: { reg: '랭킹에 등록', auto: '최고 기록은 자동으로 갱신됩니다.', fixed: '나중에 이름을 바꿀 수 없습니다.', mine: '내 최고 기록', as: '등록 이름', noBest: '아직 기록이 없습니다. 플레이해서 점수를 내면 등록할 수 있습니다.',
         label: '이름 (8자까지, 어떤 언어든)', note: n => '이 보드의 최고 기록 ' + n + '을(를) 등록합니다.', send: '등록', cancel: '취소', sending: '전송 중…',
         loading: '불러오는 중…', empty: '아직 등록한 사람이 없습니다.', loadErr: '랭킹을 불러올 수 없습니다. 연결 상태가 좋은 곳에서 다시 열어 주세요.',
         done: (r, inTop) => '등록했습니다. ' + r + '위입니다.' + (inTop ? '' : ' (100위까지 표시)'), same: (r) => '이미 등록되어 있습니다 (' + r + '위).',
         e_empty: '이름을 입력하세요.', 'e_too-long': '8자까지입니다.', 'e_bad-char': '사용할 수 없는 문자가 있습니다.', 'e_bad-word': '그 이름은 사용할 수 없습니다. 다른 이름을 정해 주세요.',
         e_rate: '전송이 너무 많습니다. 잠시 후 다시 시도하세요.', e_net: '연결할 수 없습니다. 연결 상태가 좋은 곳에서 다시 시도하세요.', e_other: '등록할 수 없습니다.' },
 };
-RTX.zh = { reg: '登记到排行榜', regAgain: '登记最佳成绩', mine: '最佳成绩', as: '登记名', noBest: '还没有记录。玩一局获得分数后即可登记。',
+RTX.zh = { reg: '登记到排行榜', auto: '最佳成绩会自动更新。', fixed: '登记后无法更改名字。', mine: '最佳成绩', as: '登记名', noBest: '还没有记录。玩一局获得分数后即可登记。',
         label: '名字（最多8个字，任何语言）', note: n => '将登记本棋盘的最佳成绩 ' + n + '。', send: '登记', cancel: '取消', sending: '发送中…',
         loading: '加载中…', empty: '还没有人登记。', loadErr: '无法加载排行榜。请在信号良好的地方重新打开。',
         done: (r, inTop) => '登记成功！第 ' + r + ' 名。' + (inTop ? '' : '（显示前100名）'), same: (r) => '已登记（第 ' + r + ' 名）。',
@@ -2339,7 +2347,7 @@ RTX.zh = { reg: '登记到排行榜', regAgain: '登记最佳成绩', mine: '最
 const rt = k => (RTX[LANG][k] !== undefined ? RTX[LANG][k] : RTX.en[k]);
 // 言語を変えたときに、ランキング画面の文も入れ直す
 function rankApplyLang() {
-  $('rankLabel').textContent = rt('label'); $('rankSend').textContent = rt('send'); $('rankCancel').textContent = rt('cancel');
+  $('rankLabel').textContent = rt('label'); $('rankSend').textContent = rt('send'); $('rankCancel').textContent = rt('cancel'); $('rankFixed').textContent = rt('fixed');
   if (!$('rankPage').hidden) { rankRenderEntry(); if (!$('rankForm').hidden) $('rankNote').textContent = rt('note')(rankBest(rankMode)); }
 }
 // 名前のきまり（サーバーの server/src/index.js と同じ一覧）
@@ -2389,15 +2397,23 @@ function rankAutoSend(m) {
   return rankSubmit(m, name).catch(() => null);
 }
 let rankMode = 6, rankReq = 0;
+// 名前は一度登録したら変えられない。登録後は登録ボタンを出さず、自己ベストは自動で送る（2026-12-20 ユーザー指定）
 function rankRenderEntry() {
-  const best = rankBest(rankMode), name = rankName();
-  $('rankReg').textContent = name ? rt('regAgain') : rt('reg');
+  const best = rankBest(rankMode), name = rankName(), inForm = !$('rankForm').hidden;
+  $('rankReg').textContent = rt('reg');
   $('rankReg').disabled = best <= 0;
+  $('rankReg').hidden = !!name || inForm;
+  $('rankMine').hidden = inForm;
   $('rankMine').innerHTML = '';
+  if (name) {
+    $('rankMine').append(rt('as') + '：'); const n = document.createElement('b'); n.className = 'nm'; n.textContent = name; $('rankMine').append(n);
+    if (best > 0) { $('rankMine').append(document.createElement('br'), rt('mine') + ' '); const b = document.createElement('b'); b.textContent = best; $('rankMine').append(b); }
+    const au = document.createElement('div'); au.id = 'rankAuto'; au.textContent = rt('auto'); $('rankMine').append(au);
+    return;
+  }
   if (best <= 0) { $('rankMine').textContent = rt('noBest'); return; }
   const a = document.createElement('span'); a.append(rt('mine') + ' '); const b = document.createElement('b'); b.textContent = best; a.append(b);
   $('rankMine').append(a);
-  if (name) { $('rankMine').append(document.createElement('br'), rt('as') + '：' + name); }
 }
 function rankLoad(showMe) {   // showMe：自分の行が見えるところまで表を動かす
   const my = ++rankReq, list = $('rankList');
@@ -2424,7 +2440,7 @@ function rankLoad(showMe) {   // showMe：自分の行が見えるところま�
 function rankSetMode(m) {
   rankMode = m;
   for (const t of document.querySelectorAll('.rtab')) t.setAttribute('aria-selected', String(+t.dataset.m === m));
-  $('rankForm').hidden = true; $('rankReg').hidden = false; $('rankMine').hidden = false; $('rankMsg').textContent = ''; $('rankMsg').className = '';
+  $('rankForm').hidden = true; $('rankMsg').textContent = ''; $('rankMsg').className = '';
   rankRenderEntry(); rankLoad();
 }
 function rankCountUpd() {
@@ -2445,6 +2461,7 @@ $('rankPage').addEventListener('click', e => { if (e.target === $('rankPage')) c
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('rankPage').hidden) closeRank(); });
 for (const t of document.querySelectorAll('.rtab')) t.addEventListener('click', () => { SE.click(); rankSetMode(+t.dataset.m); });
 $('rankReg').addEventListener('click', () => {
+  if (rankName()) return;   // 登録済みなら名前は変えられない
   SE.click();
   $('rankReg').hidden = true; $('rankMine').hidden = true; $('rankForm').hidden = false; $('rankMsg').textContent = '';
   $('rankNote').textContent = rt('note')(rankBest(rankMode));
@@ -2452,9 +2469,10 @@ $('rankReg').addEventListener('click', () => {
   $('rankName').focus();
 });
 $('rankName').addEventListener('input', () => { rankCountUpd(); $('rankErr').textContent = ''; });
-$('rankCancel').addEventListener('click', () => { SE.click(); $('rankForm').hidden = true; $('rankReg').hidden = false; $('rankMine').hidden = false; $('rankReg').focus(); });
+$('rankCancel').addEventListener('click', () => { SE.click(); $('rankForm').hidden = true; rankRenderEntry(); $('rankReg').focus(); });
 $('rankForm').addEventListener('submit', e => {
   e.preventDefault();
+  if (rankName()) return;   // 登録済み
   const name = cleanName($('rankName').value), err = nameError(name);
   if (err) { $('rankErr').textContent = rt('e_' + err); $('rankName').focus(); return; }
   SE.click();
@@ -2463,9 +2481,10 @@ $('rankForm').addEventListener('submit', e => {
   rankSubmit(m, name).then(r => {
     if (r && r.ok) {
       localStorage.setItem(RANK_NAME_KEY, name);
-      $('rankForm').hidden = true; $('rankReg').hidden = false; $('rankMine').hidden = false;
+      $('rankForm').hidden = true;
       $('rankMsg').className = 'ok'; $('rankMsg').textContent = r.improved ? rt('done')(r.rank, r.inTop) : rt('same')(r.rank);
       rankRenderEntry(); rankLoad(true);
+      for (const o of [6, 4]) if (o !== m) rankAutoSend(o);
     } else {
       const code = r && r.error;
       $('rankErr').textContent = rt('e_' + code) || rt('e_other');
