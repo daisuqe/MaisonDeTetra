@@ -424,10 +424,13 @@ function keepAlive() {
   if (keepEl.paused) { const r = keepEl.play(); if (r && r.catch) r.catch(() => {}); }
 }
 function keepStop() { if (keepEl && !keepEl.paused) keepEl.pause(); }
+let lastReset = 0;
 function audioReset() {
+  // 1回タップすると pointerdown・touchstart・click などが続けて来る。作り直しは1秒に1回まで（音の部品を何個も作り直して重くしない）
+  const t = performance.now(); if (t - lastReset < 1000) return; lastReset = t;
   try { if (AC) AC.close(); } catch (e) {}
   AC = null; MASTER = null; unlocked = false;
-  if (keepEl) { try { keepEl.pause(); } catch (e) {} keepEl = null; }
+  if (keepEl) { try { keepEl.pause(); URL.revokeObjectURL(keepEl.src); } catch (e) {} keepEl = null; }
   audioUnlock(); keepAlive();
 }
 for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'])
