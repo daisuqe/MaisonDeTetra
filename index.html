@@ -715,7 +715,7 @@ const spawnRate  = s => Math.min(0.6, 0.2 + s * 0.01);             // 1手ごと
 const HARD_FROM = 70, HARD_START = 0.20, HARD_STEP = 0.05, HARD_MAX = 0.80;
 const hardRate = s => s < HARD_FROM ? 0 : Math.min(HARD_MAX, HARD_START + Math.floor((s - HARD_FROM) / 10) * HARD_STEP);
 // ボス：BOSS_EVERY 体倒すごとに1体。2×2 マス
-const BOSS_EVERY = 5;   // 2026-12-20 ユーザー指定で 8 → 5
+const BOSS_EVERY = 7;   // ザコ7体＋ボス1体で1つの階に8体（2026-12-20 ユーザー指定。8 → 5 → 7）
 const bossHp  = s => Math.round(MODES[mode].bossHpMul * monsterHp(s)) + 4;   // monsterHp の中で階の割合がかかる
 const bossAtk = s => 1 + Math.floor(atkEaseS(s) / atkStep()) + (floorNo === 1 ? 0 : 1);   // 1F のボスはさらに 1 弱く
 // 得点：倒した敵の数。ふつうは1点、ボスは BOSS_SCORE 点
@@ -2176,7 +2176,7 @@ const TXT = {
                '縦のラインで ATK+1、横のラインで DEF+1、エリアで体力の最大+1と全回復。',
                '残ったモンスターは毎手、攻撃力－DEF のダメージを与えてきます。',
                '得点は倒した敵の数。ふつうの敵は1点、ボスは10点。',
-               'モンスターを5体倒すと、2×2 の大きさのボスが出てきます。ボスがいる間は毎手 DEF が1減ります。',
+               'モンスターを7体倒すと、2×2 の大きさのボスが出てきます。ボスがいる間は毎手 DEF が1減ります。',
                'ボスを倒すと階が上がります。1ST FLOOR からスタート。',
                '体力が0になるか、どこにも置けなくなるとゲームオーバー。',
                '途中経過は自動で保存されます。トップで選ぶと CONTINUE で続きから遊べます。',
@@ -2192,7 +2192,7 @@ const TXT = {
                'A column gives ATK+1, a row gives DEF+1, and an area gives max HP+1 and fully heals you.',
                'Monsters left on the board attack every move for (their attack − your DEF) damage.',
                'Your score is the number of enemies defeated: 1 point per enemy, 10 per boss.',
-               'After 5 monsters are defeated, a 2×2 boss appears. While the boss is out, your DEF drops by 1 every move.',
+               'After 7 monsters are defeated, a 2×2 boss appears. While the boss is out, your DEF drops by 1 every move.',
                'Defeat the boss to go up a floor. You start on the 1ST FLOOR.',
                'The game ends when your HP reaches 0 or no piece can be placed.',
                'Your progress is saved automatically. Choose the board on the title screen and press CONTINUE to resume.',
@@ -2208,7 +2208,7 @@ const TXT = {
                '세로줄은 ATK+1, 가로줄은 DEF+1, 구역은 최대 체력+1과 체력 전부 회복.',
                '남은 몬스터는 매 턴 (공격력 − DEF)만큼 데미지를 줍니다.',
                '점수는 쓰러뜨린 적의 수입니다. 일반 적은 1점, 보스는 10점.',
-               '몬스터를 5마리 쓰러뜨리면 2×2 크기의 보스가 나타납니다. 보스가 있는 동안에는 매 턴 DEF가 1씩 줄어듭니다.',
+               '몬스터를 7마리 쓰러뜨리면 2×2 크기의 보스가 나타납니다. 보스가 있는 동안에는 매 턴 DEF가 1씩 줄어듭니다.',
                '보스를 쓰러뜨리면 층이 올라갑니다. 1ST FLOOR에서 시작합니다.',
                '체력이 0이 되거나 어디에도 놓을 수 없게 되면 게임 오버.',
                '진행 상황은 자동으로 저장됩니다. 타이틀에서 보드를 고르면 CONTINUE로 이어서 할 수 있습니다.',
@@ -2224,7 +2224,7 @@ const TXT = {
                '消除竖列 ATK+1，横行 DEF+1，区域使体力上限+1并完全恢复。',
                '剩下的怪物每回合造成（攻击力 − DEF）的伤害。',
                '得分为击败敌人的数量。普通敌人1分，首领10分。',
-               '击败5只怪物后，会出现2×2大小的首领。首领在场时，每回合 DEF 减1。',
+               '击败7只怪物后，会出现2×2大小的首领。首领在场时，每回合 DEF 减1。',
                '击败首领后楼层上升。从 1ST FLOOR 开始。',
                '体力变为0或无处可放时游戏结束。',
                '进度会自动保存。在标题画面选择棋盘，即可用 CONTINUE 继续游戏。',
