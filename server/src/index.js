@@ -67,8 +67,8 @@ const ipKey = async (request, kind) => kind + ':' + await sha256(request.headers
 
 // 順位表：名前ごとに1つ。同点は先にその点を出した人が上
 async function ranking(env, mode) {
-  const { results } = await env.DB.prepare('SELECT name, score FROM scores WHERE mode=?1 ORDER BY score DESC, updated_at ASC LIMIT ?2').bind(mode, TOP).all();
-  return results.map(r => ({ name: r.name, score: r.score }));
+  const { results } = await env.DB.prepare('SELECT name, score, floor FROM scores WHERE mode=?1 ORDER BY score DESC, updated_at ASC LIMIT ?2').bind(mode, TOP).all();
+  return results.map(r => ({ name: r.name, score: r.score, floor: r.floor }));
 }
 async function rankOf(env, mode, key) {
   const me = await env.DB.prepare('SELECT score, updated_at FROM scores WHERE mode=?1 AND name_key=?2').bind(mode, key).first();
@@ -97,13 +97,15 @@ async function handle(request, env) {
     if (!MODES[mode]) return json({ ok: false, error: 'bad-mode' }, 400);
     const score = body.score;
     if (!Number.isInteger(score) || score < 1 || score > MAX_SCORE) return json({ ok: false, error: 'bad-score' }, 400);
+    // 階：そのスコアを出したときに着いていた階。送られてこない・おかしいときは 0（分からない）
+    const floor = Number.isInteger(body.floor) && body.floor >= 1 && body.floor <= 999 ? body.floor : 0;
     if (!await rateLimit(env, await ipKey(request, 'score'), SCORE_PER_HOUR, 3600)) return json({ ok: false, error: 'rate' }, 429);
     const key = nameKey(name), t = now();
     const old = await env.DB.prepare('SELECT score FROM scores WHERE mode=?1 AND name_key=?2').bind(mode, key).first();
     if (!old) {
-      await env.DB.prepare('INSERT INTO scores (mode, name_key, name, score, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5)').bind(mode, key, name, score, t).run();
+      await env.DB.prepare('INSERT INTO scores (mode, name_key, name, score, floor, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?6, ?5, ?5)').bind(mode, key, name, score, t, floor).run();
     } else if (score > old.score) {
-      await env.DB.prepare('UPDATE scores SET name=?3, score=?4, updated_at=?5 WHERE mode=?1 AND name_key=?2').bind(mode, key, name, score, t).run();
+      await env.DB.prepare('UPDATE scores SET name=?3, score=?4, floor=?6, updated_at=?5 WHERE mode=?1 AND name_key=?2').bind(mode, key, name, score, t, floor).run();
     }
     const r = await rankOf(env, mode, key);
     return json({ ok: true, rank: r.rank, best: r.best, inTop: r.rank <= TOP, improved: !old || score > old.score });

@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS scores (
   name_key   TEXT NOT NULL,             -- 同じ名前かを調べる用（NFKC・小文字）
   name       TEXT NOT NULL,             -- 表示する名前（どの言語でも、見た目で1〜8文字）
   score      INTEGER NOT NULL,          -- その名前のいちばん良いスコア（倒した敵の数、ボスは10）
+  floor      INTEGER NOT NULL DEFAULT 0, -- そのスコアを出したときに着いていた階（0＝分からない。2026-12-22 に足した）
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,          -- いまのスコアを出した時刻（同点なら早いほうが上）
   PRIMARY KEY (mode, name_key)
