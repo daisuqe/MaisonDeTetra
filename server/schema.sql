@@ -11,4 +11,17 @@ CREATE TABLE IF NOT EXISTS scores (
 );
 CREATE INDEX IF NOT EXISTS idx_scores_rank ON scores (mode, score DESC, updated_at ASC);
 
+-- シーズン2（2026-12-26 から）。形は scores と同じ。scores はシーズン1の記録としてそのまま残す
+CREATE TABLE IF NOT EXISTS scores_s2 (
+  mode       TEXT NOT NULL,
+  name_key   TEXT NOT NULL,
+  name       TEXT NOT NULL,
+  score      INTEGER NOT NULL,
+  floor      INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (mode, name_key)
+);
+CREATE INDEX IF NOT EXISTS idx_scores_s2_rank ON scores_s2 (mode, score DESC, updated_at ASC);
+
 CREATE TABLE IF NOT EXISTS ratelimit (k TEXT PRIMARY KEY, n INTEGER NOT NULL, reset_at INTEGER NOT NULL);

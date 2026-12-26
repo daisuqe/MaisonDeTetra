@@ -21,10 +21,13 @@ npx wrangler deploy                                  # src/index.js を変えた
 
 | | |
 |---|---|
-| `GET /api/ranking?mode=6` | その盤の順位表（名前ごとにいちばん良いスコア1つ、100位まで） |
-| `POST /api/score` `{ name, mode, score }` | 自己ベストを送る。同じ名前なら良いほうだけ残す |
+| `GET /api/ranking?mode=6&season=2` | その盤の順位表（名前ごとにいちばん良いスコア1つ、100位まで） |
+| `POST /api/score` `{ name, mode, score, floor, season }` | 自己ベストを送る。同じ名前なら良いほうだけ残す |
 
 盤：`6`（3×3×4）、`4`（4×4×4）。ランキングは別々。
+
+シーズン：`1`（表 `scores`、2026-12-26 まで）と `2`（表 `scores_s2`）。`season` がないときは前の版のゲームとみなして `1`。
+シーズン2は 1つの階で最大17点なので、`score > floor × 17` は受け付けない。
 
 ## 名前
 

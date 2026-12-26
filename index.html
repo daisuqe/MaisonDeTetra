@@ -198,7 +198,13 @@
   #rankEntry { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px; border-radius: 10px; background: rgba(240,200,74,.1); border: 1px solid rgba(240,200,74,.45); }
   #rankReg { font: inherit; font-size: 18px; font-weight: 700; padding: 11px 20px; width: 100%; max-width: 280px; border: none; border-radius: 10px; cursor: pointer; background: #f0c84a; color: #1d2430; box-shadow: 0 2px 0 #a8861f; }
   #rankReg:disabled { background: #5a6070; color: #aab; box-shadow: none; cursor: default; }
-  #rankReg:focus-visible, .rtab:focus-visible, #rankForm button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  /* シーズンの切り替え：盤のタブより控えめに、文字と下線だけ（2026-12-26） */
+  #seasonTabs { display: flex; justify-content: center; gap: 12px; margin-top: -6px; }
+  .stab { font-family: EBG, Georgia, serif; font-size: 15px; font-weight: 700; letter-spacing: .06em; width: 120px; padding: 6px 0; cursor: pointer; background: transparent; color: #e8edf4; border: none; border-bottom: 2px solid transparent; opacity: .55; }
+  .stab[aria-selected="true"] { opacity: 1; color: #f0c84a; border-bottom-color: #f0c84a; }
+  #rankClosed { font-size: 13px; opacity: .7; text-align: center; }
+  #rankEntry[hidden], #rankClosed[hidden] { display: none; }
+  .stab:focus-visible, #rankReg:focus-visible, .rtab:focus-visible, #rankForm button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   #rankMine { font-size: 13px; opacity: .85; text-align: center; }
   #rankMine b { font-family: EBG, Georgia, serif; font-size: 18px; margin-left: 2px; }
   #rankForm { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 280px; }
@@ -337,7 +343,9 @@
 <div id="rankPage" class="ovl" hidden role="dialog" aria-modal="true" aria-labelledby="rankTitle">
   <div class="hbox">
     <h2 id="rankTitle">RANKING</h2>
+    <div id="seasonTabs" role="tablist"><button class="stab" role="tab" data-s="2">SEASON 2</button><button class="stab" role="tab" data-s="1">SEASON 1</button></div>
     <div id="rankTabs" role="tablist"><button class="rtab" role="tab" data-m="6">3×3 × 4</button><button class="rtab" role="tab" data-m="4">4×4 × 4</button></div>
+    <div id="rankClosed" hidden></div>
     <div id="rankEntry">
       <button id="rankReg" type="button"></button>
       <div id="rankMine"></div>
@@ -754,8 +762,8 @@ const CHARGE = .5;        // 閃光が最後まで届いてから爆発するま
 // キー：4 は前からのまま（保存や BEST の名前に使っている）。3×3×4 は盤の1辺から 6
 const MODES = {
 // BEST は倒した数（2026-12-19 から）。前の「消した数」の BEST（best2 / best3）は起動時に消す
-  6: { AS: 3, AN: 2, hpK: 1, atkStep: 3, bossHpMul: 2, bestKey: 'maisondetetra.kills6' },       // 3×3 のエリアが 2×2 個（6×6）
-  4: { AS: 4, AN: 2, hpK: .6, atkStep: 4, bossHpMul: 1.5, bestKey: 'maisondetetra.kills4' },     // 4×4 のエリアが 2×2 個（8×8）
+  6: { AS: 3, AN: 2, hpK: 1, atkStep: 3, bossHpMul: 2, bestKey: 'maisondetetra.s2.kills6' },       // 3×3 のエリアが 2×2 個（6×6）
+  4: { AS: 4, AN: 2, hpK: .6, atkStep: 4, bossHpMul: 1.5, bestKey: 'maisondetetra.s2.kills4' },     // 4×4 のエリアが 2×2 個（8×8）
 };
 // 3×3×9（9×9、キー 3）は 2026-12-19 に廃止。前に選んでいた人は 3×3×4 になる（保存 maisondetetra.save.3 は残るが使わない）
 let mode = +(localStorage.getItem('maisondetetra.mode') || 6);
@@ -1686,6 +1694,7 @@ async function place(i, r0, c0) {
       el.classList.remove('appear'); void el.offsetWidth; el.classList.add('appear');
       if (sp.boss) {
         SE.boss(); shake = .5;
+        for (const [r, c] of sp.crushed) spark(cellScreen(r, c), true);   // 押しつぶしたブロックの破片
       } else SE.spawn();
       setTimeout(() => el.classList.remove('appear'), 500);
     }
@@ -1821,22 +1830,46 @@ function bossCandidates() {
   }
   return out;
 }
+// 空きがないとき：ブロックを押しつぶして出る。つぶす数がいちばん少なく、埋められない穴も少ない所（モンスターはつぶさない）
+function bossCrushCandidates() {
+  let out = [], bestV = Infinity;
+  for (let a = 0; a < NA; a++) {
+    const r0 = areaR0(a), c0 = areaC0(a);
+    for (let lr = 0; lr < AS - 1; lr++) for (let lc = 0; lc < AS - 1; lc++) {
+      const cells = [[lr, lc], [lr, lc + 1], [lr + 1, lc], [lr + 1, lc + 1]];
+      if (cells.some(([r, c]) => isMon(grid[r0 + r][c0 + c]))) continue;
+      const occ = areaOcc(a);
+      const crushed = cells.filter(([r, c]) => occ.has(r * AS + c)).length;
+      cells.forEach(([r, c]) => occ.add(r * AS + c));
+      const info = areaInfo(occ), v = crushed * 100 + info.bad;
+      if (v < bestV) { bestV = v; out = []; }
+      if (v === bestV) out.push({ r: r0 + lr, c: c0 + lc, hard: info.hard });
+    }
+  }
+  return out;
+}
 const pickSpot = cands => (Math.random() < hardRate(clears) ? cands.reduce((a, b) => (b.hard > a.hard ? b : a)) : cands[rnd(cands.length)]);
 // 出たら {r, c, boss} を返す
 function maybeSpawn() {
-  // ボス：BOSS_EVERY 体倒したら（盤にボスがいないとき）。場所がなければ次の手に持ち越し
-  if (killsToBoss >= BOSS_EVERY && !bossOnBoard()) {
-    const bc = bossCandidates();
+  // 1つの階に出るのはザコ BOSS_EVERY 体＋ボス1体だけ（2026-12-26）。ボスを出させない・倒さないでザコだけ狩り続ける抜け道をふさぐ
+  if (bossOnBoard()) return null;   // ボスがいる間はザコは出ない
+  // ボス：BOSS_EVERY 体倒したら必ず出る。空きがなければブロックを押しつぶす
+  if (killsToBoss >= BOSS_EVERY) {
+    let bc = bossCandidates();
+    if (!bc.length) bc = bossCrushCandidates();
     if (bc.length) {
       const pick = pickSpot(bc);
       const b = { m: 1, boss: true, d: bossCount % BOSS_DESIGNS.length, hp: bossHp(clears), atk: bossAtk(clears), lvl: monsterLvl(clears) };
       bossCount++;
-      for (const [r, c] of monCells(b, pick.r, pick.c)) grid[r][c] = b;
+      const cells = monCells(b, pick.r, pick.c), crushed = cells.filter(([r, c]) => grid[r][c]);
+      for (const [r, c] of cells) grid[r][c] = b;
       killsToBoss = 0;
-      return { r: pick.r, c: pick.c, boss: true };
+      return { r: pick.r, c: pick.c, boss: true, crushed };
     }
+    return null;   // どこもモンスターでふさがっているときだけ次の手に持ち越し（その間ザコは出ない）
   }
-  if (monsters().filter(o => !o.m.boss).length >= monsterCap(clears)) return null;
+  const alive = monsters().length;
+  if (alive >= monsterCap(clears) || killsToBoss + alive >= BOSS_EVERY) return null;
   if (Math.random() >= spawnRate(clears)) return null;
   const cands = spawnCandidates();
   if (!cands.length) return null;
@@ -1859,8 +1892,11 @@ function gameOver() {
 // ======================================================================
 // 途中経過の保存（1手ごと・入れ替えごと・回転ごと）。形ごとに1つ
 // ======================================================================
-const SAVE_KEY = m => 'maisondetetra.save.' + m;
-const BEST_FLOOR_KEY = m => 'maisondetetra.bestFloor.' + m;   // 自己ベストを出したときの階。ランキングに一緒に送る（2026-12-22 ユーザー指定）
+// シーズン2（2026-12-26）：無限に点を増やせた頃の自己ベストと途中経過は引き継がない。
+// 端末の名前（キー）に s2 を入れて分ける。前の記録は消さずに残すだけで使わない。次のシーズンもここと MODES の bestKey を変える
+const SEASON = 2;
+const SAVE_KEY = m => 'maisondetetra.s2.save.' + m;
+const BEST_FLOOR_KEY = m => 'maisondetetra.s2.bestFloor.' + m;   // 自己ベストを出したときの階。ランキングに一緒に送る（2026-12-22 ユーザー指定）
 const hasSave = m => !!localStorage.getItem(SAVE_KEY(m));
 function clearSave(m) { localStorage.removeItem(SAVE_KEY(m)); }
 function save() {
@@ -2338,24 +2374,24 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('helpPa
 // ======================================================================
 const RANK_API = 'https://maison-de-tetra-rank.haradadaisuke.workers.dev';
 const RANK_NAME_KEY = 'maisondetetra.name';
-const RANK_SENT_KEY = m => 'maisondetetra.sent.' + m;   // サーバーに送った自己ベスト
+const RANK_SENT_KEY = m => 'maisondetetra.s2.sent.' + m;   // サーバーに送った自己ベスト
 const NAME_MAX = 8;
 const RTX = {
-  ja: { askQ: 'スコアをランキングに登録しますか？', askYes: 'はい', askNo: 'いいえ', askLater: 'Top の RANKING からいつでもランキングに登録できます',
+  ja: { closed: '終了したシーズンです', askQ: 'スコアをランキングに登録しますか？', askYes: 'はい', askNo: 'いいえ', askLater: 'Top の RANKING からいつでもランキングに登録できます',
         reg: 'ランキングに登録', auto: '自己ベストは自動で更新されます', fixed: '後から名前の変更はできません。', mine: '自己ベスト', as: '登録名', noBest: 'まだ記録がありません。遊んでスコアを出すと登録できます',
         label: '名前（8文字まで・何語でも）', note: n => 'この盤の自己ベスト ' + n + ' を登録します', send: '登録する', cancel: 'やめる', sending: '送信中…',
         loading: '読み込み中…', empty: 'まだ誰も登録していません', loadErr: 'ランキングを読み込めませんでした。電波のよい所でもう一度開いてください',
         done: (r, inTop) => '登録しました。' + r + '位です' + (inTop ? '' : '（表示は100位まで）'), same: (r) => '登録済みです（' + r + '位）',
         e_empty: '名前を入れてください', 'e_too-long': '8文字までです', 'e_bad-char': '使えない文字が入っています', 'e_bad-word': 'その名前は使えません。別の名前にしてください',
         e_rate: '送信が多すぎます。しばらくしてからもう一度お試しください', e_net: 'つながりませんでした。電波のよい所でもう一度お試しください', e_other: '登録できませんでした' },
-  en: { askQ: 'Submit your score to the ranking?', askYes: 'Yes', askNo: 'No', askLater: 'You can submit anytime from RANKING on the top screen.',
+  en: { closed: 'This season has ended.', askQ: 'Submit your score to the ranking?', askYes: 'Yes', askNo: 'No', askLater: 'You can submit anytime from RANKING on the top screen.',
         reg: 'Submit to Ranking', auto: 'Your best score is updated automatically.', fixed: 'You cannot change your name later.', mine: 'Your best', as: 'Name', noBest: 'No score yet. Play a game to submit your score.',
         label: 'Name (up to 8 characters, any language)', note: n => 'Your best score ' + n + ' on this board will be submitted.', send: 'Submit', cancel: 'Cancel', sending: 'Sending…',
         loading: 'Loading…', empty: 'No entries yet.', loadErr: 'Could not load the ranking. Please try again with a better connection.',
         done: (r, inTop) => 'Submitted! You are #' + r + '.' + (inTop ? '' : ' (Top 100 are shown.)'), same: (r) => 'Already submitted (#' + r + ').',
         e_empty: 'Please enter a name.', 'e_too-long': 'Up to 8 characters.', 'e_bad-char': 'The name contains characters that cannot be used.', 'e_bad-word': 'That name cannot be used. Please choose another.',
         e_rate: 'Too many submissions. Please try again later.', e_net: 'Could not connect. Please try again with a better connection.', e_other: 'Could not submit.' },
-  ko: { askQ: '점수를 랭킹에 등록할까요?', askYes: '예', askNo: '아니요', askLater: '타이틀의 RANKING에서 언제든지 랭킹에 등록할 수 있습니다.',
+  ko: { closed: '종료된 시즌입니다.', askQ: '점수를 랭킹에 등록할까요?', askYes: '예', askNo: '아니요', askLater: '타이틀의 RANKING에서 언제든지 랭킹에 등록할 수 있습니다.',
         reg: '랭킹에 등록', auto: '최고 기록은 자동으로 갱신됩니다.', fixed: '나중에 이름을 바꿀 수 없습니다.', mine: '내 최고 기록', as: '등록 이름', noBest: '아직 기록이 없습니다. 플레이해서 점수를 내면 등록할 수 있습니다.',
         label: '이름 (8자까지, 어떤 언어든)', note: n => '이 보드의 최고 기록 ' + n + '을(를) 등록합니다.', send: '등록', cancel: '취소', sending: '전송 중…',
         loading: '불러오는 중…', empty: '아직 등록한 사람이 없습니다.', loadErr: '랭킹을 불러올 수 없습니다. 연결 상태가 좋은 곳에서 다시 열어 주세요.',
@@ -2363,7 +2399,7 @@ const RTX = {
         e_empty: '이름을 입력하세요.', 'e_too-long': '8자까지입니다.', 'e_bad-char': '사용할 수 없는 문자가 있습니다.', 'e_bad-word': '그 이름은 사용할 수 없습니다. 다른 이름을 정해 주세요.',
         e_rate: '전송이 너무 많습니다. 잠시 후 다시 시도하세요.', e_net: '연결할 수 없습니다. 연결 상태가 좋은 곳에서 다시 시도하세요.', e_other: '등록할 수 없습니다.' },
 };
-RTX.zh = { askQ: '要把分数登记到排行榜吗？', askYes: '是', askNo: '否', askLater: '随时可以从首页的 RANKING 登记到排行榜。',
+RTX.zh = { closed: '本赛季已结束。', askQ: '要把分数登记到排行榜吗？', askYes: '是', askNo: '否', askLater: '随时可以从首页的 RANKING 登记到排行榜。',
   reg: '登记到排行榜', auto: '最佳成绩会自动更新。', fixed: '登记后无法更改名字。', mine: '最佳成绩', as: '登记名', noBest: '还没有记录。玩一局获得分数后即可登记。',
         label: '名字（最多8个字，任何语言）', note: n => '将登记本棋盘的最佳成绩 ' + n + '。', send: '登记', cancel: '取消', sending: '发送中…',
         loading: '加载中…', empty: '还没有人登记。', loadErr: '无法加载排行榜。请在信号良好的地方重新打开。',
@@ -2413,7 +2449,7 @@ function rankFetch(path, body) {
 function rankSubmit(m, name) {
   const best = rankBest(m);
   const floor = rankBestFloor(m);
-  return rankFetch('/api/score', { name, mode: String(m), score: best, ...(floor ? { floor } : {}) }).then(r => {
+  return rankFetch('/api/score', { name, mode: String(m), score: best, season: SEASON, ...(floor ? { floor } : {}) }).then(r => {
     if (r && r.ok) localStorage.setItem(RANK_SENT_KEY(m), best);
     return r;
   });
@@ -2424,9 +2460,11 @@ function rankAutoSend(m) {
   if (!name || rankBest(m) <= rankSent(m) || navigator.onLine === false) return Promise.resolve(null);
   return rankSubmit(m, name).catch(() => null);
 }
-let rankMode = 6, rankReq = 0;
+let rankMode = 6, rankReq = 0, rankSeason = SEASON;
 // 名前は一度登録したら変えられない。登録後は登録ボタンを出さず、自己ベストは自動で送る（2026-12-20 ユーザー指定）
 function rankRenderEntry() {
+  const old = rankSeason !== SEASON;   // 終わったシーズンは見るだけ
+  $('rankEntry').hidden = old; $('rankClosed').hidden = !old; $('rankClosed').textContent = rt('closed');
   const best = rankBest(rankMode), name = rankName(), inForm = !$('rankForm').hidden;
   $('rankReg').textContent = rt('reg');
   $('rankReg').disabled = best <= 0;
@@ -2446,7 +2484,7 @@ function rankRenderEntry() {
 function rankLoad(showMe) {   // showMe：自分の行が見えるところまで表を動かす
   const my = ++rankReq, list = $('rankList');
   list.innerHTML = '<li class="info">' + rt('loading') + '</li>';
-  rankAutoSend(rankMode).then(() => rankFetch('/api/ranking?mode=' + rankMode)).then(r => {
+  rankAutoSend(rankMode).then(() => rankFetch('/api/ranking?mode=' + rankMode + '&season=' + rankSeason)).then(r => {
     if (my !== rankReq) return;
     list.innerHTML = '';
     const rows = (r && r.list) || [];
@@ -2469,6 +2507,7 @@ function rankLoad(showMe) {   // showMe：自分の行が見えるところま�
 function rankSetMode(m) {
   rankMode = m;
   for (const t of document.querySelectorAll('.rtab')) t.setAttribute('aria-selected', String(+t.dataset.m === m));
+  for (const t of document.querySelectorAll('.stab')) t.setAttribute('aria-selected', String(+t.dataset.s === rankSeason));
   $('rankForm').hidden = true; $('rankMsg').textContent = ''; $('rankMsg').className = '';
   rankRenderEntry(); rankLoad();
 }
@@ -2480,6 +2519,7 @@ function openRank() {
   SE.click();
   rankApplyLang();
   $('rankPage').hidden = false;
+  rankSeason = SEASON;   // 開いたときはいつも今のシーズン
   rankSetMode(MODES[mode] ? mode : 6);
   $('rankClose').focus();
 }
@@ -2508,6 +2548,7 @@ $('rankClose').addEventListener('click', () => { SE.click(); closeRank(); });
 $('rankPage').addEventListener('click', e => { if (e.target === $('rankPage')) closeRank(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('rankPage').hidden) closeRank(); });
 for (const t of document.querySelectorAll('.rtab')) t.addEventListener('click', () => { SE.click(); rankSetMode(+t.dataset.m); });
+for (const t of document.querySelectorAll('.stab')) t.addEventListener('click', () => { SE.click(); rankSeason = +t.dataset.s; rankSetMode(rankMode); });
 $('rankReg').addEventListener('click', () => {
   if (rankName()) return;   // 登録済みなら名前は変えられない
   SE.click();

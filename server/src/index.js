@@ -1,9 +1,13 @@
 // Maison de Tetra のランキングサーバー（Cloudflare Workers + D1）。作りは Chain Poker の server/ と同じ
-//   GET  /api/ranking?mode=6            その盤の順位表（名前ごとにいちばん良いスコア1つ、100位まで）
-//   POST /api/score  { name, mode, score }   自己ベストを送る。同じ名前なら良いほうだけ残す（記録は良くなるだけ）
+//   GET  /api/ranking?mode=6&season=2   その盤の順位表（名前ごとにいちばん良いスコア1つ、100位まで）
+//   POST /api/score  { name, mode, score, floor, season }   自己ベストを送る。同じ名前なら良いほうだけ残す（記録は良くなるだけ）
 // 盤は 6（3×3×4）と 4（4×4×4）で、ランキングは別々。
 // 名前の持ち主は確かめない（Chain Poker と同じ方針）。スコアは端末の自己ベストを送るので、中身は確かめられない（上限と回数だけ見る）。
 
+// シーズン（2026-12-26）：1 は無限に点を増やせた頃の記録、2 はそれをふさいだあと。表を分ける。
+// season が送られてこないのは前の版のゲームなので 1 に入れる
+const TABLES = { '1': 'scores', '2': 'scores_s2' };
+const FLOOR_MAX_SCORE = 17;       // シーズン2：1つの階で取れるのはザコ7体＋ボス10点まで。これを超える点は受け付けない
 const MODES = { '6': 1, '4': 1 };
 const TOP = 100;
 const MAX_SCORE = 1000000;        // これより大きいスコアは受け付けない（明らかな偽物よけ）
@@ -66,14 +70,14 @@ async function rateLimit(env, key, limit, windowSec) {
 const ipKey = async (request, kind) => kind + ':' + await sha256(request.headers.get('CF-Connecting-IP') || 'unknown');
 
 // 順位表：名前ごとに1つ。同点は先にその点を出した人が上
-async function ranking(env, mode) {
-  const { results } = await env.DB.prepare('SELECT name, score, floor FROM scores WHERE mode=?1 ORDER BY score DESC, updated_at ASC LIMIT ?2').bind(mode, TOP).all();
+async function ranking(env, table, mode) {
+  const { results } = await env.DB.prepare(`SELECT name, score, floor FROM ${table} WHERE mode=?1 ORDER BY score DESC, updated_at ASC LIMIT ?2`).bind(mode, TOP).all();
   return results.map(r => ({ name: r.name, score: r.score, floor: r.floor }));
 }
-async function rankOf(env, mode, key) {
-  const me = await env.DB.prepare('SELECT score, updated_at FROM scores WHERE mode=?1 AND name_key=?2').bind(mode, key).first();
+async function rankOf(env, table, mode, key) {
+  const me = await env.DB.prepare(`SELECT score, updated_at FROM ${table} WHERE mode=?1 AND name_key=?2`).bind(mode, key).first();
   if (!me) return null;
-  const above = await env.DB.prepare('SELECT COUNT(*) AS n FROM scores WHERE mode=?1 AND (score > ?2 OR (score = ?2 AND updated_at < ?3))').bind(mode, me.score, me.updated_at).first();
+  const above = await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE mode=?1 AND (score > ?2 OR (score = ?2 AND updated_at < ?3))`).bind(mode, me.score, me.updated_at).first();
   return { rank: above.n + 1, best: me.score };
 }
 
@@ -86,7 +90,9 @@ async function handle(request, env) {
   if (path === '/api/ranking' && request.method === 'GET') {
     const mode = url.searchParams.get('mode');
     if (!MODES[mode]) return json({ error: 'bad-mode' }, 400);
-    return json({ mode, list: await ranking(env, mode) });
+    const season = url.searchParams.get('season') || '1';
+    if (!Object.hasOwn(TABLES, season)) return json({ error: 'bad-season' }, 400);
+    return json({ mode, season: +season, list: await ranking(env, TABLES[season], mode) });
   }
 
   if (path === '/api/score' && request.method === 'POST') {
@@ -99,15 +105,19 @@ async function handle(request, env) {
     if (!Number.isInteger(score) || score < 1 || score > MAX_SCORE) return json({ ok: false, error: 'bad-score' }, 400);
     // 階：そのスコアを出したときに着いていた階。送られてこない・おかしいときは 0（分からない）
     const floor = Number.isInteger(body.floor) && body.floor >= 1 && body.floor <= 999 ? body.floor : 0;
+    const season = body.season === undefined ? '1' : String(body.season);
+    if (!Object.hasOwn(TABLES, season)) return json({ ok: false, error: 'bad-season' }, 400);
+    if (season === '2' && score > floor * FLOOR_MAX_SCORE) return json({ ok: false, error: 'bad-score' }, 400);
+    const table = TABLES[season];
     if (!await rateLimit(env, await ipKey(request, 'score'), SCORE_PER_HOUR, 3600)) return json({ ok: false, error: 'rate' }, 429);
     const key = nameKey(name), t = now();
-    const old = await env.DB.prepare('SELECT score FROM scores WHERE mode=?1 AND name_key=?2').bind(mode, key).first();
+    const old = await env.DB.prepare(`SELECT score FROM ${table} WHERE mode=?1 AND name_key=?2`).bind(mode, key).first();
     if (!old) {
-      await env.DB.prepare('INSERT INTO scores (mode, name_key, name, score, floor, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?6, ?5, ?5)').bind(mode, key, name, score, t, floor).run();
+      await env.DB.prepare(`INSERT INTO ${table} (mode, name_key, name, score, floor, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?6, ?5, ?5)`).bind(mode, key, name, score, t, floor).run();
     } else if (score > old.score) {
-      await env.DB.prepare('UPDATE scores SET name=?3, score=?4, floor=?6, updated_at=?5 WHERE mode=?1 AND name_key=?2').bind(mode, key, name, score, t, floor).run();
+      await env.DB.prepare(`UPDATE ${table} SET name=?3, score=?4, floor=?6, updated_at=?5 WHERE mode=?1 AND name_key=?2`).bind(mode, key, name, score, t, floor).run();
     }
-    const r = await rankOf(env, mode, key);
+    const r = await rankOf(env, table, mode, key);
     return json({ ok: true, rank: r.rank, best: r.best, inTop: r.rank <= TOP, improved: !old || score > old.score });
   }
 
