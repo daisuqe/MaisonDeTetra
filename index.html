@@ -706,10 +706,19 @@ function makePiece(type, cells) {
   const h = Math.max(...cells.map(p => p[0])) + 1, w = Math.max(...cells.map(p => p[1])) + 1;
   return { type, cells, h, w };
 }
+// ゲームの結果に関わる乱数（ミノ・モンスター）。今の値を保存に入れ、開き直しても同じ結果になるようにする（2026-12-26）。
+// 見た目だけの乱数（粒・音）は Math.random のまま。結果に関わる所で Math.random を使わないこと
+let rngS = Math.random() * 4294967296 >>> 0;
+function rng() {
+  rngS = (rngS + 0x6D2B79F5) >>> 0;
+  let t = Math.imul(rngS ^ (rngS >>> 15), 1 | rngS);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
 function randPiece() {
-  const type = TYPES[Math.random() * TYPES.length | 0];
+  const type = TYPES[rng() * TYPES.length | 0];
   let cells = SHAPES[type];
-  for (let n = Math.random() * 4 | 0; n > 0; n--) cells = rotate(cells);
+  for (let n = rng() * 4 | 0; n > 0; n--) cells = rotate(cells);
   return makePiece(type, cells);
 }
 // 右回り
@@ -733,7 +742,7 @@ const atkStep = () => MODES[mode].atkStep;
 // 攻撃力だけは 1〜3 階をもっと弱く：1F はある程度てきとうでもクリアできるくらい、そこから 4F（ふつうの割合 .8）までなだらかに上げる（2026-12-20 ユーザー指定）
 const ATK_EASE = [.1, .35, .6];
 const atkEaseS = s => Math.floor(s * (floorNo <= ATK_EASE.length ? ATK_EASE[floorNo - 1] : floorEase()));
-const monsterAtk = s => { s = atkEaseS(s); return 1 + Math.floor(s / atkStep()) + (s >= atkStep() * 3 && Math.random() < 0.3 ? 1 : 0); };
+const monsterAtk = s => { s = atkEaseS(s); return 1 + Math.floor(s / atkStep()) + (s >= atkStep() * 3 && rng() < 0.3 ? 1 : 0); };
 const monsterLvl = s => 1 + Math.floor(s / 10);                    // 色が変わる（DIGRI と同じ色の回り方）
 // 同時に盤に居られる数。下の階は少なめ（多いと置き場所がなくなって終わりやすい。2026-12-19 シミュレーションで半分に減った）
 const FLOOR_CAP = [3, 4, 4, 5, 5, 6];
@@ -749,7 +758,7 @@ const bossAtk = s => 1 + Math.floor(atkEaseS(s) / atkStep()) + (floorNo === 1 ? 
 // 得点：倒した敵の数。ふつうは1点、ボスは BOSS_SCORE 点
 const BOSS_SCORE = 10;
 const BOSS_DEF_DRAIN = 1;                                            // ボスがいる手ごとに DEF をいくつ削るか
-const rnd = n => Math.random() * n | 0;
+const rnd = n => rng() * n | 0;
 const MON_SCALE = 1.4;   // モンスターの体の大きさ（DIGRI の絵の何倍か）。ボスは2×2マスに DIGRI と同じ 1.12 倍
 // 演出の速さ
 const SEG = .04;          // 剣の閃光が1マス進む時間
@@ -1528,6 +1537,9 @@ function hitMon(m, dmg, big, cut) {
 
 // 1手の流れ：置く → 消す（演出） → 育つ → モンスターの攻撃 → 新しいモンスター
 async function place(i, r0, c0) {
+  if (!ownGame()) { leaveGame(); return; }
+  if (gameEnded || busy || !fits(pieces[i], r0, c0)) { render(); renderTray(); return; }   // 持っている間に盤が変わったときなど
+  save([i, r0, c0]);   // 演出の途中や倒れた直後に閉じても、開き直すとこの手の続きから（やり直しはできない）
   const p = pieces[i];
   busy = true;
   for (const [r, c] of p.cells) grid[r0 + r][c0 + c] = p.type;
@@ -1570,6 +1582,8 @@ async function place(i, r0, c0) {
       slashes.push({ pts: ln.cells.map(([r, c]) => cellScreen(r, c)), evs, age: 0, next: 0 });
     }
     await wait((N - 1) * SEG + .05);
+    // 画面を隠した・動きが重いなどで閃光の演出が追いついていなくても、当たりは必ず全部数える（描画の速さで結果が変わらないように）
+    for (const sl of slashes) while (sl.next < sl.evs.length) sl.evs[sl.next++]();
     if (touched.size) {
       SE.charge();
       const t0 = performance.now();
@@ -1719,6 +1733,7 @@ async function showFloor() {
 
 let dangerWarned = false;
 function afterChange() {
+  if (!gameEnded && !ownGame()) { leaveGame(); return; }
   render();
   // 危険になった最初の手だけ鳴らす
   const dg = isDanger();
@@ -1728,7 +1743,7 @@ function afterChange() {
   if (!gameEnded && (player.hp <= 0 || !anyMoveLeft())) {
     gameEnded = true;
     clearSave(mode);
-    setTimeout(() => { SE.gameover(); gameOver(); }, 600);
+    const g0 = grid; setTimeout(() => { if (grid === g0 && $('title').hidden) { SE.gameover(); gameOver(); } }, 600);   // 先に MENU で抜けていたら出さない
   } else save();
 }
 
@@ -1848,7 +1863,7 @@ function bossCrushCandidates() {
   }
   return out;
 }
-const pickSpot = cands => (Math.random() < hardRate(clears) ? cands.reduce((a, b) => (b.hard > a.hard ? b : a)) : cands[rnd(cands.length)]);
+const pickSpot = cands => (rng() < hardRate(clears) ? cands.reduce((a, b) => (b.hard > a.hard ? b : a)) : cands[rnd(cands.length)]);
 // 出たら {r, c, boss} を返す
 function maybeSpawn() {
   // 1つの階に出るのはザコ BOSS_EVERY 体＋ボス1体だけ（2026-12-26）。ボスを出させない・倒さないでザコだけ狩り続ける抜け道をふさぐ
@@ -1870,7 +1885,7 @@ function maybeSpawn() {
   }
   const alive = monsters().length;
   if (alive >= monsterCap(clears) || killsToBoss + alive >= BOSS_EVERY) return null;
-  if (Math.random() >= spawnRate(clears)) return null;
+  if (rng() >= spawnRate(clears)) return null;
   const cands = spawnCandidates();
   if (!cands.length) return null;
   const pick = pickSpot(cands);
@@ -1899,8 +1914,20 @@ const SAVE_KEY = m => 'maisondetetra.s2.save.' + m;
 const BEST_FLOOR_KEY = m => 'maisondetetra.s2.bestFloor.' + m;   // 自己ベストを出したときの階。ランキングに一緒に送る（2026-12-22 ユーザー指定）
 const hasSave = m => !!localStorage.getItem(SAVE_KEY(m));
 function clearSave(m) { localStorage.removeItem(SAVE_KEY(m)); }
-function save() {
-  if (gameEnded || busy || !grid) return;
+// 同じゲームを2つのタブで開いたら、最後に開いたタブだけ続けられる（古いタブで倒れる前から続ける抜け道をふさぐ。2026-12-26）
+const TAB_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
+const OWNER_KEY = m => 'maisondetetra.s2.owner.' + m;
+const claimGame = m => { try { localStorage.setItem(OWNER_KEY(m), TAB_ID); } catch (e) {} };
+const ownGame = () => { const o = localStorage.getItem(OWNER_KEY(mode)); return !o || o === TAB_ID; };
+// ほかのタブに移ったゲームをやめてタイトルへ（保存には触らない）
+function leaveGame() {
+  pendingMenu = false;
+  showTitle();
+}
+window.addEventListener('storage', e => { if (!gameEnded && !busy && !ownGame()) leaveGame(); });   // 手の途中なら afterChange でやめる
+// pend：これから置く手 [ミノの番号, 行, 列]。置く前の盤と一緒に残し、続きからのときに同じ手を打ち直す
+function save(pend) {
+  if (gameEnded || busy || !grid || !ownGame()) return;
   const mons = [], ids = new Map();
   const g = grid.map(row => row.map(t => {
     if (!isMon(t)) return t;
@@ -1908,7 +1935,7 @@ function save() {
     return { id: ids.get(t) };
   }));
   try {
-    localStorage.setItem(SAVE_KEY(mode), JSON.stringify({ v: 2, g, mons, pieces, score, clears, player, killsToBoss, bossCount, floor: floorNo }));
+    localStorage.setItem(SAVE_KEY(mode), JSON.stringify({ v: 2, g, mons, pieces, score, clears, player, killsToBoss, bossCount, floor: floorNo, rng: rngS, pend: pend || undefined }));
   } catch (e) {}
 }
 function setMode(m) {
@@ -1944,13 +1971,18 @@ function loadGame(m) {
   pieces = d.pieces; score = d.score; player = d.player; killsToBoss = d.killsToBoss || 0; bossCount = d.bossCount || 0;
   clears = d.v === 2 ? d.clears : d.score;   // 前の版の保存：得点が消した数だった
   floorNo = d.floor || Math.max(1, bossCount - (bossOnBoard() ? 1 : 0) + 1); floorUp = false;   // 階がなかった版は倒したボスの数から
+  if (Number.isInteger(d.rng)) rngS = d.rng >>> 0;   // 乱数を保存していなかった版は新しい値のまま
+  claimGame(m);
   layout();
-  afterChange();
+  // 手の途中で閉じていたら、その手を打ち直す（乱数も同じなので結果も同じ）
+  if (Array.isArray(d.pend) && pieces[d.pend[0]] && fits(pieces[d.pend[0]], d.pend[1], d.pend[2])) { render(); renderTray(); place(...d.pend); }
+  else afterChange();
   return true;
 }
 
 function newGame(m = mode) {
-  setMode(m);
+  setMode(m); claimGame(m);
+  rngS = Math.random() * 4294967296 >>> 0;
   grid = Array.from({ length: N }, () => Array(N).fill(null));
   pieces = [randPiece(), randPiece(), randPiece()];
   score = 0; killsToBoss = 0; bossCount = 0; clears = 0; floorNo = 1; floorUp = false;
@@ -2132,6 +2164,8 @@ $('se').addEventListener('click', () => { setMute(!muted); if (!muted) SE.click(
 // ======================================================================
 function showTitle() {
   gameEnded = true;
+  if (drag) { drag = null; dragEl.style.display = 'none'; }   // ミノを持ったまま別の指で MENU を押したとき
+  adrag = null;
   $('over').hidden = true;
   const box = $('modes');
   box.innerHTML = '';
